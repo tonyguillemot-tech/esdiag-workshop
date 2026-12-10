@@ -16,6 +16,9 @@ PHOME=$(getent passwd "$PUSER" | cut -d: -f6); PHOME=${PHOME:-/home/$PUSER}
 if [ "$(id -u)" -eq 0 ]; then BIN=/usr/local/bin; else BIN="$PHOME/.local/bin"; fi
 mkdir -p "$BIN" "$PHOME"
 
+# Bounded retry (elastic-retry.sh's retry_command_lin loops forever): 5 attempts, 5 s apart.
+retry() { local i; for i in 1 2 3 4 5; do "$@" && return 0; echo "Attempt $i/5 failed: $*"; sleep 5; done; return 1; }
+
 # ------------- INSTALL ESDIAG (latest GitHub release, linux x86_64)
 VER=$(curl -fsSL https://api.github.com/repos/elastic/esdiag/releases/latest | jq -r .tag_name)
 mkdir -p /tmp/esdiag-dl && cd /tmp/esdiag-dl
@@ -39,12 +42,15 @@ grep -q esdiag.env "$PHOME/.bashrc" 2>/dev/null || echo 'source ~/.esdiag.env; e
 source "$PHOME/.esdiag.env"
 
 # ------------- INSTALL ESDIAG ASSETS (templates, pipelines, dashboards, Agent Builder)
-retry_command_lin esdiag setup env --activate-trial
+# Agent Builder needs a trial/Enterprise license (ESDiag 0.17.x has no --activate-trial flag): start a trial via the API (harmless if one exists).
+curl -s -o /dev/null -X POST -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" "$ELASTICSEARCH_URL/_license/start_trial?acknowledge=true"
+# ESDiag 0.17.x: `esdiag setup` reads ESDIAG_OUTPUT_* and ESDIAG_KIBANA_URL when no saved host is given.
+retry esdiag setup
 
 # ------------- PROCESS THE 10 BUNDLES
 for z in "$HERE"/bundles/atelier-esdiag-*.zip; do
   echo "Processing $z"
-  retry_command_lin esdiag process "$z"
+  retry esdiag process "$z"
 done
 
 # ------------- REMOVE PRELOADED FLEET INTEGRATIONS
