@@ -29,16 +29,21 @@
 
   // Show the dashboard in the Kibana pane. The URL is a Kibana short link created
   // server-side (dashboard + pinned diagnostic.id filter + 10 years), the same mechanism as the tab links.
+  let kLoaded = null; // scenario whose short link is currently loaded in the pane
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
     if (!a) return;
     e.preventDefault();
     const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
     let url = a.dataset.kibana;
-    try {
+    if (kLoaded === nn) {
+      // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
+      // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}`;
+    } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash})});
-      if (r.ok) url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`;
+      if (r.ok) { url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`; kLoaded = nn; }
     } catch (_) {}
     localStorage.setItem('esdiag-kibana-target', url);
     // Shown in the pane to the right of the steps; the Kibana tab (kibana.html, same origin) picks the URL up too.
