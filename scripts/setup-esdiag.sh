@@ -80,6 +80,34 @@ for space in default esdiag; do
     done
 done
 
+# ------------- SHORT LINKS diag-01..10 -> "Elasticsearch Cluster Report", last 10 years, diagnostic.id filter PINNED
+# The diagnostic.id is generated when a bundle is processed, so the Instruqt tabs cannot hardcode it:
+# they open /s/esdiag/app/r/s/diag-NN, a Kibana short URL created here once the ids are known.
+AUTH=(-H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64")
+KB="$KIBANA_URL/s/esdiag"
+for n in 01 02 03 04 05 06 07 08 09 10; do
+  cluster="atelier-esdiag-$n"
+  did=$(curl -s "${AUTH[@]}" -H 'Content-Type: application/json' "$ELASTICSEARCH_URL/*-esdiag/_search" -d "{
+    \"size\":1,\"_source\":[\"diagnostic.id\"],
+    \"query\":{\"bool\":{\"filter\":[{\"exists\":{\"field\":\"diagnostic.id\"}}],
+      \"should\":[{\"match_phrase\":{\"cluster.name\":\"$cluster\"}},{\"match_phrase\":{\"diagnostic.origin.name\":\"$cluster\"}}],
+      \"minimum_should_match\":1}}}" | jq -r '.hits.hits[0]._source.diagnostic.id // empty')
+  if [ -n "$did" ]; then
+    body=$(jq -n --arg id "$did" --arg slug "diag-$n" '{
+      locatorId:"DASHBOARD_APP_LOCATOR", slug:$slug,
+      params:{dashboardId:"elasticsearch-cluster-report", timeRange:{from:"now-10y",to:"now"}, preserveSavedFilters:true,
+        filters:[{meta:{alias:null,disabled:false,negate:false,key:"diagnostic.id",type:"phrase",params:{query:$id}},
+                  query:{match_phrase:{"diagnostic.id":$id}}, "$state":{store:"globalState"}}]}}')
+  else
+    echo "WARNING: diagnostic.id not found for $cluster, falling back to Diagnostic List"
+    body=$(jq -n --arg c "$cluster" --arg slug "diag-$n" '{
+      locatorId:"DASHBOARD_APP_LOCATOR", slug:$slug,
+      params:{dashboardId:"diagnostic-list", timeRange:{from:"now-10y",to:"now"},
+        query:{language:"kuery",query:("cluster.name:\"" + $c + "\" or diagnostic.origin.name:\"" + $c + "\"")}}}')
+  fi
+  curl -s -o /dev/null -w "short link diag-$n -> HTTP %{http_code}\n" -X POST "${AUTH[@]}" -H "kbn-xsrf: true" -H 'Content-Type: application/json' "$KB/api/short_url" -d "$body"
+done
+
 # ------------- ANSWER TEMPLATES
 mkdir -p "$PHOME/answers"
 for n in 01 02 03 04 05 06 07 08 09 10; do
