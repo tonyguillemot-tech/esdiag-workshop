@@ -3,7 +3,7 @@
   "title": "Indexing hotspot on a single shard",
   "level": "basic",
   "cluster": "atelier-esdiag-01",
-  "context": "The SOC complains that firewall logs arrive minutes late and the ingest team sees 429 errors. \"The cluster has 6 hot nodes, that should be enough.\"",
+  "context": "The SOC complains that firewall logs arrive several minutes late and the ingest team sees 429 errors. \"The cluster has 6 hot nodes, that should be enough.\"",
   "steps": [
     {
       "id": "s1",
