@@ -21,20 +21,31 @@
     return `${base}/s/${cfg.space}/app/dashboards#/view/${dash}?_g=(${g})`;
   }
 
-  // Send the dashboard to the Instruqt "Kibana" tab (kibana.html, same origin) instead of a new window.
-  document.addEventListener('click', (e) => {
+  function kibanaBase() {
+    return (/-8080-/.test(location.host)
+      ? location.protocol + '//' + location.host.replace('-8080-', '-443-')
+      : (cfg.kibana_url || '')).replace(/\/+$/, '');
+  }
+
+  // Show the dashboard in the Kibana pane next to the steps. The URL is a Kibana short link created
+  // server-side (dashboard + pinned diagnostic.id filter + 10 years), the same mechanism as the tab links.
+  document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
     if (!a) return;
     e.preventDefault();
-    localStorage.setItem('esdiag-kibana-target', a.dataset.kibana);
-    // Try to switch the Instruqt page to the Kibana tab (tab-1); needs top-navigation permission, else the toast tells the user.
+    const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
+    let url = a.dataset.kibana;
     try {
-      const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
-      if (nn && cfg.track_slug) window.top.location.href = `https://play.instruqt.com/elastic/tracks/${cfg.track_slug}/challenges/diag-${nn}/assignment#tab-1`;
+      const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash})});
+      if (r.ok) url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`;
     } catch (_) {}
-    const t = document.getElementById('toast');
-    if (t) { t.textContent = cfg.ui.opened; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 6000); }
+    localStorage.setItem('esdiag-kibana-target', url);
+    $('#kframe').src = url;
+    $('#kext').href = url;
+    $('#kpane').hidden = false;
   });
+  document.addEventListener('click', (e) => { if (e.target.id === 'kclose') $('#kpane').hidden = true; });
 
   async function loadConfig() {
     cfg = await get('/api/config');
@@ -78,7 +89,7 @@
       if (s.open && s.open.length) {
         html += '<div class="links">' + s.open.map((o) => {
           const u = dashUrl(o.dashboard, nn);
-          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
+          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-dash="${o.dashboard}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
         }).join('') + '</div>';
       }
       html += `<div class="q">${md(s.question)}</div><div class="note">${esc(s.multi ? ui.pickMany : ui.pickOne)}</div><div class="opts">`;

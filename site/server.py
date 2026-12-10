@@ -10,7 +10,7 @@
 Solutions stay on the server; the browser never receives them before the step is solved.
 Env: PORT (8080), LANG_CODE (en|fr), STATE_FILE.
 """
-import json, os, re, threading
+import base64, json, os, re, threading, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -132,7 +132,43 @@ class Handler(SimpleHTTPRequestHandler):
             self.path = "/index.html"
         return super().do_GET()
 
+    def _shortlink(self):
+        """Create (or reuse) a Kibana short URL: dashboard + pinned diagnostic.id filter + 10y range."""
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            req = json.loads(self.rfile.read(n) or b"{}")
+            nn, dash = str(req["scenario"]), str(req["dashboard"])
+            if not re.fullmatch(r"\d\d", nn) or not re.fullmatch(r"[A-Za-z0-9_-]+", dash):
+                raise ValueError
+        except Exception:
+            return self._json(400, {"error": "bad request"})
+        rt = runtime()
+        did = (rt.get("diag_ids") or {}).get(nn)
+        slug = f"d{nn}-{dash}"[:80]
+        params = {"dashboardId": dash, "timeRange": {"from": "now-10y", "to": "now"}, "preserveSavedFilters": True}
+        if did:
+            params["filters"] = [{"meta": {"alias": None, "disabled": False, "negate": False, "key": "diagnostic.id",
+                                           "type": "phrase", "params": {"query": did}},
+                                  "query": {"match_phrase": {"diagnostic.id": did}}, "$state": {"store": "globalState"}}]
+        kb = os.environ.get("KIBANA_URL", "").rstrip("/")
+        auth = os.environ.get("ELASTICSEARCH_AUTH_BASE64") or base64.b64encode(
+            f'{os.environ.get("ELASTICSEARCH_USER", "elastic")}:{os.environ.get("ELASTICSEARCH_PASSWORD", "")}'.encode()).decode()
+        space = rt.get("space", "esdiag")
+        data = json.dumps({"locatorId": "DASHBOARD_APP_LOCATOR", "slug": slug, "params": params}).encode()
+        r = urllib.request.Request(f"{kb}/s/{space}/api/short_url", data=data, method="POST", headers={
+            "Authorization": f"Basic {auth}", "kbn-xsrf": "true", "Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(r, timeout=15).read()
+        except urllib.error.HTTPError as e:
+            if e.code != 409:  # 409 = slug already exists, reuse it
+                return self._json(502, {"error": f"kibana {e.code}"})
+        except Exception as e:
+            return self._json(502, {"error": str(e)})
+        return self._json(200, {"slug": slug, "pinned": bool(did)})
+
     def do_POST(self):
+        if self.path.split("?")[0] == "/api/shortlink":
+            return self._shortlink()
         if self.path.split("?")[0] != "/api/answer":
             return self._json(404, {"error": "not found"})
         try:
