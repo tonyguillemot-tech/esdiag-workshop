@@ -8,11 +8,11 @@
     {
       "id": "s1",
       "title": "Something is off on CPU",
-      "text": "Open **Nodes Summary** (Elasticsearch → Nodes) and look at the **CPU Utilization Percent Boxplot**. Compare the tiers.",
+      "text": "Start with the **Elasticsearch Cluster Report**, the landing page of the cluster. Look at **Node CPU Percent by Tier**.",
       "open": [
         {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Cluster Report"
         }
       ],
       "question": "What looks abnormal in the CPU utilization?",
@@ -26,10 +26,10 @@
         0
       ],
       "hints": [
-        "Compare the width of the boxes and the whiskers between tiers.",
-        "Look at the hot tier: the whiskers reach the red zone."
+        "Compare the width of the boxes and whiskers between tiers.",
+        "Look at the hot tier: the whisker reaches almost 100%."
       ],
-      "explanation": "The **hot tier** shows a very uneven CPU: a few nodes are near saturation while the others are far below. With six identical hot nodes, the load should be similar. Which nodes are they?"
+      "explanation": "The **hot tier** has a very wide CPU spread: the box is large and the whisker reaches almost 100%, while warm and master are low. With identical hot nodes the load should be similar. Which nodes are they?"
     },
     {
       "id": "s2",

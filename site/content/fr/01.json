@@ -8,11 +8,11 @@
     {
       "id": "s1",
       "title": "Quelque chose cloche côté CPU",
-      "text": "Ouvrez **Nodes Summary** (Elasticsearch → Nodes) et regardez le **CPU Utilization Percent Boxplot**. Comparez les tiers.",
+      "text": "Commencez par l'**Elasticsearch Cluster Report**, la page d'accueil du cluster. Regardez **Node CPU Percent by Tier**.",
       "open": [
         {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Cluster Report"
         }
       ],
       "question": "Qu'est-ce qui paraît anormal dans l'utilisation CPU ?",
@@ -27,9 +27,9 @@
       ],
       "hints": [
         "Comparez la largeur des boîtes et des moustaches entre les tiers.",
-        "Regardez le tier hot : les moustaches atteignent la zone rouge."
+        "Regardez le tier hot : la moustache atteint presque 100 %."
       ],
-      "explanation": "Le **tier hot** montre un CPU très inégal : quelques nœuds sont proches de la saturation, les autres bien en dessous. Avec six nœuds hot identiques, la charge devrait être similaire. Quels sont ces nœuds ?"
+      "explanation": "Le **tier hot** a un écart de CPU très large : la boîte est étendue et la moustache atteint presque 100 %, alors que warm et master sont bas. Avec des nœuds hot identiques, la charge devrait être similaire. Quels sont ces nœuds ?"
     },
     {
       "id": "s2",
