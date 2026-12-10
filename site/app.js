@@ -29,6 +29,12 @@
 
   // Show the dashboard in the Kibana pane. The URL is a Kibana short link created
   // server-side (dashboard + pinned diagnostic.id filter + 10 years), the same mechanism as the tab links.
+  // Collapsible scenario menu (collapsed by default on small screens, choice remembered).
+  const SK = 'esdiag-side-collapsed';
+  const setSide = (c) => { document.body.classList.toggle('side-collapsed', c); $('#sidetoggle').textContent = c ? '»' : '«'; localStorage.setItem(SK, c ? '1' : '0'); };
+  setSide(localStorage.getItem(SK) === null ? window.innerWidth < 1500 : localStorage.getItem(SK) === '1');
+  $('#sidetoggle').addEventListener('click', () => setSide(!document.body.classList.contains('side-collapsed')));
+
   let kLoaded = null; // scenario whose short link is currently loaded in the pane
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
@@ -70,7 +76,7 @@
   function renderNav() {
     $('#nav').innerHTML = cfg.scenarios.map((s) => {
       const p = progress[s.id] || {solved: [], total: s.steps, done: false};
-      return `<a href="#/${s.id}" class="${current === s.id ? 'active' : ''} ${p.done ? 'done' : ''}">` +
+      return `<a href="#/${s.id}" title="${esc(s.title)}" class="${current === s.id ? 'active' : ''} ${p.done ? 'done' : ''}">` +
         `<span class="n">${p.done ? '✓' : Number(s.id)}</span><span class="t">${esc(s.title)}<br><span class="p">${p.solved.length}/${p.total}</span></span></a>`;
     }).join('');
   }

@@ -55,3 +55,10 @@ code{background:#0a1020;border:1px solid var(--line);padding:1px 5px;border-radi
 #kframe{flex:1;border:0;width:100%;background:#fff}
 #kframe[hidden]{display:none}
 #kph[hidden]{display:none}
+
+#sidetoggle{display:block;margin:0 0 10px auto;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px}
+#side{transition:width .15s}
+body.side-collapsed #side{width:56px;padding:12px 8px}
+body.side-collapsed #brand,body.side-collapsed #nav .t,body.side-collapsed #nav .p{display:none}
+body.side-collapsed #nav a{justify-content:center;padding:8px 0}
+body.side-collapsed #sidetoggle{margin:0 auto 10px}
