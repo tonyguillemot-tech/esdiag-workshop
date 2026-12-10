@@ -28,7 +28,7 @@ grep "x86_64-unknown-linux-gnu.tar.gz" "esdiag-${VER}-checksums.txt" | sha256sum
 tar -xzf "esdiag-${VER}-x86_64-unknown-linux-gnu.tar.gz"
 install -m 0755 "$(find . -type f -name esdiag | head -1)" "$BIN/esdiag"
 export PATH="$BIN:$PATH"
-esdiag --version
+esdiag --version || exit 1
 
 # ------------- POINT ESDIAG AT THE SANDBOX STACK (standalone env deployment)
 cat > "$PHOME/.esdiag.env" <<EOF
@@ -45,12 +45,12 @@ source "$PHOME/.esdiag.env"
 # Agent Builder needs a trial/Enterprise license (ESDiag 0.17.x has no --activate-trial flag): start a trial via the API (harmless if one exists).
 curl -s -o /dev/null -X POST -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" "$ELASTICSEARCH_URL/_license/start_trial?acknowledge=true"
 # ESDiag 0.17.x: `esdiag setup` reads ESDIAG_OUTPUT_* and ESDIAG_KIBANA_URL when no saved host is given.
-retry esdiag setup
+retry esdiag setup || exit 1
 
 # ------------- PROCESS THE 10 BUNDLES
 for z in "$HERE"/bundles/atelier-esdiag-*.zip; do
   echo "Processing $z"
-  retry esdiag process "$z"
+  retry esdiag process "$z" || exit 1
 done
 
 # ------------- REMOVE PRELOADED FLEET INTEGRATIONS
