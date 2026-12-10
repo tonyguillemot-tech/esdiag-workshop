@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Kibana</title>
+<style>html,body,iframe{margin:0;height:100%;width:100%;border:0;background:#111}
+#msg{position:fixed;bottom:8px;right:8px;font:12px sans-serif;background:#222;color:#ddd;padding:6px 10px;border-radius:4px}
+#msg a{color:#6cf}</style></head>
+<body><iframe id="f"></iframe><div id="msg">Kibana: <a id="ext" target="_blank" rel="noopener">new window</a></div>
+<script>
+// Wrapper shown in the Instruqt "Kibana" tab. The Guide (same origin) writes the
+// dashboard to open into localStorage; this page navigates its iframe accordingly.
+(async () => {
+  const KEY = 'esdiag-kibana-target';
+  const cfg = await (await fetch('/api/config')).json();
+  const n = new URLSearchParams(location.search).get('n');
+  const base = (/-8080-/.test(location.host)
+      ? location.protocol + '//' + location.host.replace('-8080-', '-443-')
+      : cfg.kibana_url).replace(/\/+$/, '');
+  window.__base = base;
+  const f = document.getElementById('f'), ext = document.getElementById('ext');
+  const go = (u) => { f.src = u; ext.href = u; };
+  localStorage.removeItem(KEY); // new challenge = start on its own diagnostic
+  go(`${base}/s/${cfg.space}/app/r/s/diag-${n || '01'}`);
+  window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) go(e.newValue); });
+})();
+</script></body></html>

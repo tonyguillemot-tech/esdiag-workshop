@@ -2,6 +2,7 @@
   "title": "ESDiag workshop",
   "scenarios": "Diagnostics",
   "context": "Customer scenario",
+  "opened": "Opened in the Kibana tab — switch to it.",
   "open": "Open in Kibana",
   "check": "Check my answer",
   "hint": "Need a hint?",
@@ -16,7 +17,7 @@
   "preparing": "The environment is still preparing: installing ESDiag and processing the bundles (a few minutes). Dashboards will work once this banner disappears.",
   "failed": "The ESDiag installation failed. In the Terminal tab, run: tail -50 /tmp/esdiag-setup.log",
   "pinnedNote": "Dashboards open on the diagnostic of this cluster (filter pinned), over the last 10 years.",
-  "credentials": "Kibana opens in a new browser tab.",
+  "credentials": "Dashboards open in the Kibana tab.",
   "allDone": "All diagnostics completed. Well done!",
   "level": {
     "basic": "Basic",

@@ -8,8 +8,10 @@
 
   // Dashboard deep link: last 10 years + diagnostic.id filter PINNED (globalState) for this cluster's diagnostic.
   function dashUrl(dash, nn) {
-    if (!cfg.kibana_url) return '';
-    const base = cfg.kibana_url.replace(/\/+$/, '');
+    const base = (/-8080-/.test(location.host)
+      ? location.protocol + '//' + location.host.replace('-8080-', '-443-')
+      : (cfg.kibana_url || '')).replace(/\/+$/, '');
+    if (!base) return '';
     const did = (cfg.diag_ids || {})[nn];
     let g = 'time:(from:now-10y,to:now)';
     if (did) {
@@ -18,6 +20,16 @@
     }
     return `${base}/s/${cfg.space}/app/dashboards#/view/${dash}?_g=(${g})`;
   }
+
+  // Send the dashboard to the Instruqt "Kibana" tab (kibana.html, same origin) instead of a new window.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-kibana]');
+    if (!a) return;
+    e.preventDefault();
+    localStorage.setItem('esdiag-kibana-target', a.dataset.kibana);
+    const t = document.getElementById('toast');
+    if (t) { t.textContent = cfg.ui.opened; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 6000); }
+  });
 
   async function loadConfig() {
     cfg = await get('/api/config');
@@ -61,7 +73,7 @@
       if (s.open && s.open.length) {
         html += '<div class="links">' + s.open.map((o) => {
           const u = dashUrl(o.dashboard, nn);
-          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
+          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
         }).join('') + '</div><div class="note">' + esc(ui.pinnedNote) + ' ' + esc(ui.credentials) + '</div>';
       }
       html += `<div class="q">${md(s.question)}</div><div class="note">${esc(s.multi ? ui.pickMany : ui.pickOne)}</div><div class="opts">`;
