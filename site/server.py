@@ -100,6 +100,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "lang": LANG, "ready": os.path.exists(READY_FILE), "failed": os.path.exists("/tmp/esdiag-failed"),
                 "kibana_url": rt.get("kibana_url", ""), "space": rt.get("space", "esdiag"),
                 "diag_ids": rt.get("diag_ids", {}), "ui": UI,
+                "track_slug": os.environ.get("INSTRUQT_TRACK_SLUG", "esdiag--workshop-" + LANG),
                 "scenarios": [{"id": nn, "title": sc["title"], "steps": len(sc["steps"])} for nn, sc in SCEN.items()]})
         m = re.fullmatch(r"/api/scenario/(\d\d)", path)
         if m and m.group(1) in SCEN:

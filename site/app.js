@@ -27,6 +27,11 @@
     if (!a) return;
     e.preventDefault();
     localStorage.setItem('esdiag-kibana-target', a.dataset.kibana);
+    // Try to switch the Instruqt page to the Kibana tab (tab-1); needs top-navigation permission, else the toast tells the user.
+    try {
+      const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
+      if (nn && cfg.track_slug) window.top.location.href = `https://play.instruqt.com/elastic/tracks/${cfg.track_slug}/challenges/diag-${nn}/assignment#tab-1`;
+    } catch (_) {}
     const t = document.getElementById('toast');
     if (t) { t.textContent = cfg.ui.opened; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 6000); }
   });
