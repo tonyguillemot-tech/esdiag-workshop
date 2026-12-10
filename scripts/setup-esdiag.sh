@@ -108,14 +108,9 @@ for n in 01 02 03 04 05 06 07 08 09 10; do
   curl -s -o /dev/null -w "short link diag-$n -> HTTP %{http_code}\n" -X POST "${AUTH[@]}" -H "kbn-xsrf: true" -H 'Content-Type: application/json' "$KB/api/short_url" -d "$body"
 done
 
-# ------------- ANSWER TEMPLATES
-mkdir -p "$PHOME/answers"
-for n in 01 02 03 04 05 06 07 08 09 10; do
-  cp "$HERE/answer-templates/$LANG_CODE/diag-$n.md" "$PHOME/answers/diag-$n.md"
-done
 echo "ESDiag workshop ready"
 
 # hand everything to the participant user
-[ "$(id -u)" -eq 0 ] && chown -R "$PUSER":"$PUSER" "$PHOME/answers" "$PHOME/.esdiag.env" "$PHOME/.bashrc" 2>/dev/null
+[ "$(id -u)" -eq 0 ] && chown -R "$PUSER":"$PUSER" "$PHOME/.esdiag.env" "$PHOME/.bashrc" 2>/dev/null
 touch /tmp/esdiag-ready && chmod 644 /tmp/esdiag-ready
 exit 0
