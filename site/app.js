@@ -35,6 +35,7 @@
   setSide(localStorage.getItem(SK) === null ? window.innerWidth < 1500 : localStorage.getItem(SK) === '1');
   $('#sidetoggle').addEventListener('click', () => setSide(!document.body.classList.contains('side-collapsed')));
 
+  $('#kclose').addEventListener('click', () => $('#kpane').classList.remove('on'));
   let kLoaded = null; // scenario whose short link is currently loaded in the pane
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
@@ -55,6 +56,7 @@
     // Shown in the pane to the right of the steps; the Kibana tab (kibana.html, same origin) picks the URL up too.
     $('#kframe').src = url;
     $('#kext').href = url;
+    $('#kpane').classList.add('on');
     $('#kframe').hidden = false;
     $('#kph').hidden = true;
   });
