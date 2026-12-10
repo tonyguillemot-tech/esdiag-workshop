@@ -3,6 +3,8 @@
 # Installs the ESDiag binary, installs its assets in the sandbox Elasticsearch/Kibana (space "esdiag"),
 # processes the 10 workshop bundles and prepares the participant's answer templates.
 set -uo pipefail
+rm -f /tmp/esdiag-ready /tmp/esdiag-failed
+trap 'rc=$?; [ $rc -ne 0 ] && touch /tmp/esdiag-failed && chmod 644 /tmp/esdiag-failed' EXIT
 LANG_CODE="${1:-en}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 source /opt/workshops/elastic-retry.sh
@@ -81,4 +83,5 @@ echo "ESDiag workshop ready"
 
 # hand everything to the participant user
 [ "$(id -u)" -eq 0 ] && chown -R "$PUSER":"$PUSER" "$PHOME/answers" "$PHOME/.esdiag.env" "$PHOME/.bashrc" 2>/dev/null
+touch /tmp/esdiag-ready && chmod 644 /tmp/esdiag-ready
 exit 0
