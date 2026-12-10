@@ -79,7 +79,7 @@
         html += '<div class="links">' + s.open.map((o) => {
           const u = dashUrl(o.dashboard, nn);
           return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
-        }).join('') + '</div><div class="note">' + esc(ui.pinnedNote) + ' ' + esc(ui.credentials) + '</div>';
+        }).join('') + '</div>';
       }
       html += `<div class="q">${md(s.question)}</div><div class="note">${esc(s.multi ? ui.pickMany : ui.pickOne)}</div><div class="opts">`;
       s.options.forEach((o, k) => {
