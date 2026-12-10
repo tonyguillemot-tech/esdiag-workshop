@@ -34,7 +34,7 @@
     {
       "id": "s2",
       "title": "Quels nœuds travaillent ?",
-      "text": "Ouvrez **Ingest Nodes** (Elasticsearch → Ingest → Ingest Nodes). Regardez **Shard average indexing CPU time by node** : il montre les nœuds qui passent leur temps à indexer.",
+      "text": "Ouvrez **Ingest Nodes** (Ingest Overviews). Comparez **Node CPU utilization percent** et **Shard average indexing CPU time by node** : le premier montre qui est chargé, le second quels shards (légende) les occupent.",
       "open": [
         {
           "dashboard": "ingest-nodes-overview",
@@ -52,10 +52,10 @@
         1
       ],
       "hints": [
-        "Cherchez les nœuds dont le CPU est très au-dessus des autres.",
-        "Deux nœuds sont proches de la saturation, les quatre autres sont presque au repos."
+        "Regardez les nœuds au-dessus de la ligne rouge à 90 %.",
+        "Deux nœuds sont proches de la saturation, les quatre autres presque inactifs."
       ],
-      "explanation": "**es-hot-03 et es-hot-05** portent presque tout le temps CPU d'indexation (les barres les plus longues, dominées par les shards de `logs-panw.panos-prod`). Les quatre autres nœuds hot sont bien moins sollicités."
+      "explanation": "**es-hot-03 (CPU 97 %) et es-hot-05 (88 %)** dépassent le seuil de 90 % et portent presque tout le temps CPU d'indexation, alors que les quatre autres nœuds hot sont entre 20 et 27 %. Les barres sont presque entièrement composées d'une seule famille de shards : `.ds-logs-panw.panos-prod-…`. Reste à identifier cet index et son shard."
     },
     {
       "id": "s3",

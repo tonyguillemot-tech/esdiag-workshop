@@ -34,7 +34,7 @@
     {
       "id": "s2",
       "title": "Which nodes are doing the work?",
-      "text": "Open **Ingest Nodes** (Elasticsearch → Ingest → Ingest Nodes). Look at **Shard average indexing CPU time by node**: it shows which nodes spend their time indexing.",
+      "text": "Open **Ingest Nodes** (Ingest Overviews). Compare **Node CPU utilization percent** with **Shard average indexing CPU time by node**: the first shows who is loaded, the second shows which shards (legend) keep them busy.",
       "open": [
         {
           "dashboard": "ingest-nodes-overview",
@@ -52,10 +52,10 @@
         1
       ],
       "hints": [
-        "Look for the nodes whose CPU is far above the others.",
+        "Look at the nodes above the red 90% line.",
         "Two nodes are close to saturation, the four others are mostly idle."
       ],
-      "explanation": "**es-hot-03 and es-hot-05** carry almost all the indexing CPU time (the longest bars, dominated by the `logs-panw.panos-prod` shards). The four other hot nodes are far less solicited."
+      "explanation": "**es-hot-03 (CPU 97%) and es-hot-05 (88%)** are above the 90% threshold and carry almost all the indexing CPU time, while the four other hot nodes sit between 20 and 27%. The bars are almost entirely made of one shard family: `.ds-logs-panw.panos-prod-…`. Next: find which index and shard it is."
     },
     {
       "id": "s3",
