@@ -2,7 +2,7 @@
   "title": "Atelier ESDiag",
   "scenarios": "Diagnostics",
   "context": "Scénario client",
-  "opened": "Ouvert dans l'onglet Kibana — basculez dessus.",
+  "opened": "Dashboard chargé dans l'onglet Kibana : cliquez sur l'onglet pour le voir.",
   "open": "Ouvrir dans Kibana",
   "check": "Valider ma réponse",
   "hint": "Besoin d'un indice ?",

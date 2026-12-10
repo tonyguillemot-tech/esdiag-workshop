@@ -27,7 +27,7 @@
       : (cfg.kibana_url || '')).replace(/\/+$/, '');
   }
 
-  // Show the dashboard in the Kibana pane next to the steps. The URL is a Kibana short link created
+  // Load the dashboard in the Kibana tab. The URL is a Kibana short link created
   // server-side (dashboard + pinned diagnostic.id filter + 10 years), the same mechanism as the tab links.
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
@@ -41,11 +41,10 @@
       if (r.ok) url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`;
     } catch (_) {}
     localStorage.setItem('esdiag-kibana-target', url);
-    $('#kframe').src = url;
-    $('#kext').href = url;
-    $('#kpane').hidden = false;
+    // The Kibana tab (kibana.html, same origin) picks the URL up and loads it.
+    const t = $('#toast');
+    t.textContent = cfg.ui.opened; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 8000);
   });
-  document.addEventListener('click', (e) => { if (e.target.id === 'kclose') $('#kpane').hidden = true; });
 
   async function loadConfig() {
     cfg = await get('/api/config');

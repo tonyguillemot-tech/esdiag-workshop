@@ -2,7 +2,7 @@
   "title": "ESDiag workshop",
   "scenarios": "Diagnostics",
   "context": "Customer scenario",
-  "opened": "Opened in the Kibana tab — switch to it.",
+  "opened": "Dashboard loaded in the Kibana tab: click on it above to see it.",
   "open": "Open in Kibana",
   "check": "Check my answer",
   "hint": "Need a hint?",
