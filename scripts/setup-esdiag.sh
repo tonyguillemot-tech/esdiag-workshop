@@ -33,8 +33,8 @@ export ESDIAG_OUTPUT_PASSWORD=$ELASTICSEARCH_PASSWORD
 export ESDIAG_KIBANA_URL=$KIBANA_URL/s/esdiag
 EOF
 chmod 600 "$PHOME/.esdiag.env"
-grep -q esdiag.env /root/.bashrc || echo 'source $PHOME/.esdiag.env' >> /root/.bashrc
-source $PHOME/.esdiag.env
+grep -q esdiag.env "$PHOME/.bashrc" 2>/dev/null || echo 'source ~/.esdiag.env; export PATH="$HOME/.local/bin:$PATH"' >> "$PHOME/.bashrc"
+source "$PHOME/.esdiag.env"
 
 # ------------- INSTALL ESDIAG ASSETS (templates, pipelines, dashboards, Agent Builder)
 retry_command_lin esdiag setup env --activate-trial
