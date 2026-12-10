@@ -45,7 +45,20 @@ for z in "$HERE"/bundles/atelier-esdiag-*.zip; do
   retry_command_lin esdiag process "$z"
 done
 
-# ------------- KEEP ONLY ESDIAG DASHBOARDS
+# ------------- REMOVE PRELOADED FLEET INTEGRATIONS
+# The sandbox Kibana preinstalls Fleet packages (system, endpoint, ...) whose dashboards/visualizations clutter Kibana.
+# ESDiag does not use Fleet: uninstall them (force: they may be referenced by a default agent policy).
+curl -s -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" -H "kbn-xsrf: true" \
+  "$KIBANA_URL/api/fleet/epm/packages/installed?perPage=500" \
+| jq -r '.items[]? | "\(.name) \(.version)"' \
+| while read -r name ver; do
+    echo "Uninstalling Fleet package $name $ver"
+    curl -s -o /dev/null -X DELETE -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" -H "kbn-xsrf: true" \
+      -H "Content-Type: application/json" -d '{"force":true}' \
+      "$KIBANA_URL/api/fleet/epm/packages/$name/$ver"
+  done
+
+# ------------- SAFETY NET: KEEP ONLY ESDIAG DASHBOARDS
 # Fleet integrations preinstalled in the sandbox add dashboards titled "[Package Dataset] ...".
 # ESDiag dashboards ("Diagnostic List", "Nodes Summary", ...) never start with "[": remove the others, in every space.
 for space in default esdiag; do
