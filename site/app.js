@@ -27,7 +27,7 @@
       : (cfg.kibana_url || '')).replace(/\/+$/, '');
   }
 
-  // Load the dashboard in the Kibana tab. The URL is a Kibana short link created
+  // Show the dashboard in the Kibana pane. The URL is a Kibana short link created
   // server-side (dashboard + pinned diagnostic.id filter + 10 years), the same mechanism as the tab links.
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
@@ -41,9 +41,11 @@
       if (r.ok) url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`;
     } catch (_) {}
     localStorage.setItem('esdiag-kibana-target', url);
-    // The Kibana tab (kibana.html, same origin) picks the URL up and loads it.
-    const t = $('#toast');
-    t.textContent = cfg.ui.opened; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 8000);
+    // Shown in the pane to the right of the steps; the Kibana tab (kibana.html, same origin) picks the URL up too.
+    $('#kframe').src = url;
+    $('#kext').href = url;
+    $('#kframe').hidden = false;
+    $('#kph').hidden = true;
   });
 
   async function loadConfig() {
@@ -51,6 +53,7 @@
     document.documentElement.lang = cfg.lang;
     document.title = cfg.ui.title;
     $('#brand').textContent = cfg.ui.title;
+    $('#kph').textContent = cfg.ui.kibanaPlaceholder;
     const b = $('#banner');
     if (cfg.failed) { b.hidden = false; b.className = 'err'; b.textContent = cfg.ui.failed; }
     else if (!cfg.ready) { b.hidden = false; b.className = ''; b.textContent = cfg.ui.preparing; }

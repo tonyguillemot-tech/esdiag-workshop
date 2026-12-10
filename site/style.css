@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 -apple-system
 #nav a.done .n{background:var(--ok);color:#04210f}
 #nav .t{flex:1;font-size:13px}
 #nav .p{font-size:11px;color:var(--mut)}
-#main{flex:1;padding:24px 32px;max-width:980px}
+#main{flex:0 1 820px;min-width:0;padding:24px 32px}
 #banner{padding:12px 14px;border-radius:10px;background:#3a2d0c;border:1px solid var(--warn);color:#ffe3a3;margin-bottom:16px}
 #banner.err{background:#3a1212;border-color:var(--bad);color:#ffc9c9}
 h2{margin:0 0 4px;font-size:22px}
@@ -47,9 +47,10 @@ code{background:#0a1020;border:1px solid var(--line);padding:1px 5px;border-radi
 #toast{position:fixed;bottom:16px;right:16px;background:#1f6feb;color:#fff;padding:10px 14px;border-radius:6px;font-size:14px;box-shadow:0 2px 10px #0008}
 #toast[hidden]{display:none}
 
-#kpane{width:58%;flex:none;position:sticky;top:0;height:100vh;border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff}
-#kpane[hidden]{display:none}
-.kbar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--panel);color:var(--txt)}
-.kbar a{color:var(--acc);text-decoration:none;margin-right:8px}
-.kbar button{background:none;border:0;color:var(--txt);font-size:18px;cursor:pointer}
-#kframe{flex:1;border:0;width:100%}
+
+#kpane{flex:1;min-width:0;position:sticky;top:0;height:100vh;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+#kph{flex:1;display:grid;place-items:center;color:var(--mut);padding:24px;text-align:center}
+.kbar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--panel);color:var(--txt)}
+.kbar a{color:var(--acc);text-decoration:none}
+#kframe{flex:1;border:0;width:100%;background:#fff}
+#kframe[hidden]{display:none}

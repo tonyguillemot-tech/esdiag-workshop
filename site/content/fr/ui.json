@@ -2,7 +2,7 @@
   "title": "Atelier ESDiag",
   "scenarios": "Diagnostics",
   "context": "Scénario client",
-  "opened": "Dashboard chargé dans l'onglet Kibana : cliquez sur l'onglet pour le voir.",
+  "kibanaPlaceholder": "Les dashboards s'ouvrent ici, à côté des étapes.",
   "open": "Ouvrir dans Kibana",
   "check": "Valider ma réponse",
   "hint": "Besoin d'un indice ?",
