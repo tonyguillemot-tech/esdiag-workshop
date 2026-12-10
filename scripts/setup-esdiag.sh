@@ -45,6 +45,20 @@ for z in "$HERE"/bundles/atelier-esdiag-*.zip; do
   retry_command_lin esdiag process "$z"
 done
 
+# ------------- KEEP ONLY ESDIAG DASHBOARDS
+# Fleet integrations preinstalled in the sandbox add dashboards titled "[Package Dataset] ...".
+# ESDiag dashboards ("Diagnostic List", "Nodes Summary", ...) never start with "[": remove the others, in every space.
+for space in default esdiag; do
+  if [ "$space" = default ]; then base="$KIBANA_URL"; else base="$KIBANA_URL/s/$space"; fi
+  curl -s -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" -H "kbn-xsrf: true" \
+    "$base/api/saved_objects/_find?type=dashboard&per_page=10000&fields=title" \
+  | jq -r '.saved_objects[] | select(.attributes.title | startswith("[")) | .id' \
+  | while read -r id; do
+      curl -s -o /dev/null -X DELETE -H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64" -H "kbn-xsrf: true" \
+        "$base/api/saved_objects/dashboard/$id?force=true"
+    done
+done
+
 # ------------- ANSWER TEMPLATES
 mkdir -p "$PHOME/answers"
 for n in 01 02 03 04 05 06 07 08 09 10; do
