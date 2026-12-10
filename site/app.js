@@ -68,7 +68,8 @@
     $('#brand').textContent = cfg.ui.title;
     $('#kph').textContent = cfg.ui.kibanaPlaceholder;
     const b = $('#banner');
-    if (cfg.failed) { b.hidden = false; b.className = 'err'; b.textContent = cfg.ui.failed; }
+    if (current === null) b.hidden = true; // the home page shows the status itself
+    else if (cfg.failed) { b.hidden = false; b.className = 'err'; b.textContent = cfg.ui.failed; }
     else if (!cfg.ready) { b.hidden = false; b.className = ''; b.textContent = cfg.ui.preparing; }
     else b.hidden = true;
   }
@@ -85,6 +86,12 @@
 
   async function show(nn) {
     current = nn;
+    {
+      const b = $('#banner');
+      if (cfg.failed) { b.hidden = false; b.className = 'err'; b.textContent = cfg.ui.failed; }
+      else if (!cfg.ready) { b.hidden = false; b.className = ''; b.textContent = cfg.ui.preparing; }
+      else b.hidden = true;
+    }
     scenario = await get('/api/scenario/' + nn);
     renderNav(); render();
   }
@@ -148,10 +155,10 @@
   });
 
   function showHome() {
-    current = null; renderNav();
+    current = null; renderNav(); $('#banner').hidden = true;
     const ui = cfg.ui;
     $('#view').innerHTML = `<h2>${esc(ui.homeTitle)}</h2><p>${esc(ui.homeIntro)}</p>` +
-      (cfg.ready ? `<div class="fb ok"><b>${esc(ui.homeReady)}</b> ${md(ui.homeCheck)}</div>` +
+      (cfg.failed ? `<div class="fb ko">${esc(ui.failed)}</div>` : cfg.ready ? `<div class="fb ok"><b>${esc(ui.homeReady)}</b> ${md(ui.homeCheck)}</div>` +
         `<p><img class="shot" src="img/check.png" alt="${esc(ui.homeAlt)}"></p>`
         : `<div class="fb hint">⏳ ${esc(ui.homeWait)}</div>`);
   }
