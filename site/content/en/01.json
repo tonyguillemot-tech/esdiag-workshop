@@ -11,6 +11,10 @@
       "text": "Open the **Indexing Hotspots - Nodes** dashboard. It compares the indexing time and CPU of every node. Look at the six hot nodes.",
       "open": [
         {
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Elasticsearch Cluster Report"
+        },
+        {
           "dashboard": "f1821606-4f08-4848-986a-e7b68bb94328",
           "label": "Indexing Hotspots - Nodes"
         }
