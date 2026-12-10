@@ -66,3 +66,5 @@ body.side-collapsed #sidetoggle{margin:0 auto 10px}
 @media (max-width:1500px){#kpane:not(.on){display:none}#main{max-width:none}}
 #kclose{background:none;border:0;color:var(--txt);font-size:18px;cursor:pointer;margin-left:10px}
 .kbar span{display:flex;align-items:center}
+
+.shot{max-width:100%;border:1px solid var(--line);border-radius:8px}

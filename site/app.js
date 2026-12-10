@@ -76,7 +76,7 @@
   async function loadProgress() { progress = await get('/api/progress'); renderNav(); }
 
   function renderNav() {
-    $('#nav').innerHTML = cfg.scenarios.map((s) => {
+    $('#nav').innerHTML = `<a href="#/home" title="${esc(cfg.ui.home)}" class="${current === null ? 'active' : ''}"><span class="n">⌂</span><span class="t">${esc(cfg.ui.home)}</span></a>` + cfg.scenarios.map((s) => {
       const p = progress[s.id] || {solved: [], total: s.steps, done: false};
       return `<a href="#/${s.id}" title="${esc(s.title)}" class="${current === s.id ? 'active' : ''} ${p.done ? 'done' : ''}">` +
         `<span class="n">${p.done ? '✓' : Number(s.id)}</span><span class="t">${esc(s.title)}<br><span class="p">${p.solved.length}/${p.total}</span></span></a>`;
@@ -147,14 +147,23 @@
     if (b) check(b.dataset.step);
   });
 
+  function showHome() {
+    current = null; renderNav();
+    const ui = cfg.ui;
+    $('#view').innerHTML = `<h2>${esc(ui.homeTitle)}</h2><p>${esc(ui.homeIntro)}</p>` +
+      (cfg.ready ? `<div class="fb ok"><b>${esc(ui.homeReady)}</b> ${md(ui.homeCheck)}</div>` +
+        `<p><img class="shot" src="img/check.png" alt="${esc(ui.homeAlt)}"></p>`
+        : `<div class="fb hint">⏳ ${esc(ui.homeWait)}</div>`);
+  }
+
   async function route() {
-    const nn = (location.hash.match(/#\/(\d\d)/) || [])[1] || cfg.scenarios[0].id;
-    if (cfg.scenarios.some((s) => s.id === nn)) await show(nn);
+    const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
+    if (nn && cfg.scenarios.some((s) => s.id === nn)) await show(nn); else showHome();
   }
   window.addEventListener('hashchange', route);
 
   (async () => {
     await loadConfig(); await loadProgress(); await route();
-    setInterval(async () => { const was = cfg.ready; await loadConfig(); if (!was && cfg.ready && current) await show(current); }, 5000);
+    setInterval(async () => { const was = cfg.ready; await loadConfig(); if (!was && cfg.ready) { if (current) await show(current); else showHome(); } }, 5000);
   })();
 })();

@@ -25,5 +25,12 @@
     "advanced": "Advanced"
   },
   "explain": "Explanation",
-  "start": "Start"
+  "start": "Start",
+  "home": "Home",
+  "homeTitle": "Welcome to the ESDiag workshop",
+  "homeIntro": "ESDiag turns Elasticsearch diagnostic bundles into ready-made Kibana dashboards. In this workshop you investigate 10 incidents: for each one, this Guide opens the right dashboards, asks one question per step and gives hints.",
+  "homeWait": "The environment is being prepared (ESDiag install and processing of the 10 bundles, a few minutes). Please wait: this page updates by itself.",
+  "homeReady": "✓ The environment is ready.",
+  "homeCheck": "Click **Check** at the bottom right of the Instructions panel to start diagnostic 01.",
+  "homeAlt": "The Check button in the Instructions panel"
 }
