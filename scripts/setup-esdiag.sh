@@ -28,7 +28,7 @@ esdiag --version
 # ------------- POINT ESDIAG AT THE SANDBOX STACK (standalone env deployment)
 cat > "$PHOME/.esdiag.env" <<EOF
 export ESDIAG_OUTPUT_URL=$ELASTICSEARCH_URL
-export ESDIAG_OUTPUT_USERNAME=elastic
+export ESDIAG_OUTPUT_USERNAME=${ELASTICSEARCH_USER:-elastic}
 export ESDIAG_OUTPUT_PASSWORD=$ELASTICSEARCH_PASSWORD
 export ESDIAG_KIBANA_URL=$KIBANA_URL/s/esdiag
 EOF
