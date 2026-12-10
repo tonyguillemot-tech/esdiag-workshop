@@ -54,3 +54,4 @@ code{background:#0a1020;border:1px solid var(--line);padding:1px 5px;border-radi
 .kbar a{color:var(--acc);text-decoration:none}
 #kframe{flex:1;border:0;width:100%;background:#fff}
 #kframe[hidden]{display:none}
+#kph[hidden]{display:none}
