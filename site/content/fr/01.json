@@ -7,16 +7,38 @@
   "steps": [
     {
       "id": "s1",
-      "title": "Qui travaille vraiment ?",
-      "text": "Ouvrez le dashboard **Indexing Hotspots - Nodes**. Il compare le temps d'indexation et le CPU de chaque nœud. Regardez les six nœuds hot.",
+      "title": "Quelque chose cloche côté CPU",
+      "text": "Ouvrez **Nodes Summary** (Elasticsearch → Nodes) et regardez le **CPU Utilization Percent Boxplot**. Comparez les tiers.",
       "open": [
         {
-          "dashboard": "elasticsearch-cluster-report",
-          "label": "Elasticsearch Cluster Report"
-        },
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Qu'est-ce qui paraît anormal dans l'utilisation CPU ?",
+      "options": [
+        "Le tier hot a un écart de CPU très large : certains nœuds sont proches de la saturation, d'autres presque inactifs",
+        "Tous les tiers sont chargés de façon égale autour de 50 %",
+        "Les nœuds master sont saturés",
+        "Le tier warm est le plus chargé"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Comparez la largeur des boîtes et des moustaches entre les tiers.",
+        "Regardez le tier hot : les moustaches atteignent la zone rouge."
+      ],
+      "explanation": "Le **tier hot** montre un CPU très inégal : quelques nœuds sont proches de la saturation, les autres bien en dessous. Avec six nœuds hot identiques, la charge devrait être similaire. Quels sont ces nœuds ?"
+    },
+    {
+      "id": "s2",
+      "title": "Quels nœuds travaillent ?",
+      "text": "Ouvrez **Ingest Nodes** (Elasticsearch → Ingest → Ingest Nodes). Regardez **Shard average indexing CPU time by node** : il montre les nœuds qui passent leur temps à indexer.",
+      "open": [
         {
-          "dashboard": "f1821606-4f08-4848-986a-e7b68bb94328",
-          "label": "Indexing Hotspots - Nodes"
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
         }
       ],
       "question": "Quels nœuds hot portent presque tout le temps d'indexation du cluster ?",
@@ -33,10 +55,10 @@
         "Cherchez les nœuds dont le CPU est très au-dessus des autres.",
         "Deux nœuds sont proches de la saturation, les quatre autres sont presque au repos."
       ],
-      "explanation": "**es-hot-03 (CPU 97 %) et es-hot-05 (CPU 88 %)** portent environ 96 % du temps d'indexation. Les quatre autres nœuds hot sont entre 20 et 27 % de CPU."
+      "explanation": "**es-hot-03 et es-hot-05** portent presque tout le temps CPU d'indexation (les barres les plus longues, dominées par les shards de `logs-panw.panos-prod`). Les quatre autres nœuds hot sont bien moins sollicités."
     },
     {
-      "id": "s2",
+      "id": "s3",
       "title": "Quel index, quel shard ?",
       "text": "Ouvrez **Shard Indexing Hotspots**. Il classe les shards par charge d'écriture. Repérez l'index en tête et regardez ses réglages.",
       "open": [
@@ -62,7 +84,7 @@
       "explanation": "`number_of_shards: 1` et un `write_load` autour de 8 : huit threads d'indexation en continu pour un seul shard. Les générations précédentes du data stream sont aussi mono-shard et posées sur la même paire de nœuds."
     },
     {
-      "id": "s3",
+      "id": "s4",
       "title": "À quoi ressemble la pression ?",
       "text": "Ouvrez **Indexing Pressure**, puis comparez **es-hot-03** à un nœud hot sain comme es-hot-01 : pool d'écriture, file d'attente et rejets.",
       "open": [
@@ -87,7 +109,7 @@
       "explanation": "Sur es-hot-03, le pool `write` est à 16/16 threads actifs, la file contient 2 310 opérations, il y a **48 212 rejets** et 3 904 `primary_rejections` dans l'indexing pressure. Les tâches montrent des `bulk[s][p]` qui durent jusqu'à 38 s."
     },
     {
-      "id": "s4",
+      "id": "s5",
       "title": "Cause racine",
       "text": "Vous avez les trois signaux : deux nœuds chargés, un write index mono-shard, un pool d'écriture saturé.",
       "question": "Quelle est la cause racine ?",
@@ -106,7 +128,7 @@
       "explanation": "Un data stream à fort volume (~240 Go/jour, ~500 M docs/jour) dont le template impose **un seul primary**. Toute l'écriture passe par 2 nœuds (primary + replica) : ajouter des nœuds hot ne servirait à rien."
     },
     {
-      "id": "s5",
+      "id": "s6",
       "title": "Que feriez-vous ?",
       "text": "Le client a besoin d'un soulagement immédiat et d'une solution durable.",
       "question": "Quel plan d'action est le bon ? (immédiat + de fond)",

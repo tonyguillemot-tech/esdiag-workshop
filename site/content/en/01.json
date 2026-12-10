@@ -7,16 +7,38 @@
   "steps": [
     {
       "id": "s1",
-      "title": "Who is actually working?",
-      "text": "Open the **Indexing Hotspots - Nodes** dashboard. It compares the indexing time and CPU of every node. Look at the six hot nodes.",
+      "title": "Something is off on CPU",
+      "text": "Open **Nodes Summary** (Elasticsearch → Nodes) and look at the **CPU Utilization Percent Boxplot**. Compare the tiers.",
       "open": [
         {
-          "dashboard": "elasticsearch-cluster-report",
-          "label": "Elasticsearch Cluster Report"
-        },
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "What looks abnormal in the CPU utilization?",
+      "options": [
+        "The hot tier has a very wide CPU spread: some nodes are close to saturation while others are almost idle",
+        "All tiers are equally loaded around 50%",
+        "The master nodes are saturated",
+        "The warm tier is the busiest tier"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Compare the width of the boxes and the whiskers between tiers.",
+        "Look at the hot tier: the whiskers reach the red zone."
+      ],
+      "explanation": "The **hot tier** shows a very uneven CPU: a few nodes are near saturation while the others are far below. With six identical hot nodes, the load should be similar. Which nodes are they?"
+    },
+    {
+      "id": "s2",
+      "title": "Which nodes are doing the work?",
+      "text": "Open **Ingest Nodes** (Elasticsearch → Ingest → Ingest Nodes). Look at **Shard average indexing CPU time by node**: it shows which nodes spend their time indexing.",
+      "open": [
         {
-          "dashboard": "f1821606-4f08-4848-986a-e7b68bb94328",
-          "label": "Indexing Hotspots - Nodes"
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
         }
       ],
       "question": "Which hot nodes carry almost all the indexing time of the cluster?",
@@ -33,10 +55,10 @@
         "Look for the nodes whose CPU is far above the others.",
         "Two nodes are close to saturation, the four others are mostly idle."
       ],
-      "explanation": "**es-hot-03 (CPU 97%) and es-hot-05 (CPU 88%)** carry about 96% of the indexing time. The four other hot nodes sit between 20 and 27% CPU."
+      "explanation": "**es-hot-03 and es-hot-05** carry almost all the indexing CPU time (the longest bars, dominated by the `logs-panw.panos-prod` shards). The four other hot nodes are far less solicited."
     },
     {
-      "id": "s2",
+      "id": "s3",
       "title": "Which index, which shard?",
       "text": "Open **Shard Indexing Hotspots**. It ranks shards by write load. Find the index at the top, and check its settings.",
       "open": [
@@ -62,7 +84,7 @@
       "explanation": "`number_of_shards: 1` and a `write_load` around 8: eight indexing threads running continuously for a single shard. Previous generations of the data stream are also single-shard and sit on the same pair of nodes."
     },
     {
-      "id": "s3",
+      "id": "s4",
       "title": "What does the pressure look like?",
       "text": "Open **Indexing Pressure**, then compare **es-hot-03** with a healthy hot node such as es-hot-01: write thread pool, queue and rejections.",
       "open": [
@@ -87,7 +109,7 @@
       "explanation": "On es-hot-03 the `write` pool is at 16/16 active threads, the queue holds 2,310 operations, there are **48,212 rejections** and 3,904 `primary_rejections` in indexing pressure. Tasks show `bulk[s][p]` lasting up to 38 s."
     },
     {
-      "id": "s4",
+      "id": "s5",
       "title": "Root cause",
       "text": "You now have the three signals: two busy nodes, a single-shard write index, a saturated write pool.",
       "question": "What is the root cause?",
@@ -106,7 +128,7 @@
       "explanation": "A high-volume data stream (about 240 GB/day, 500 M docs/day) whose template imposes **one primary**. All writes go through 2 nodes (primary + replica), so adding hot nodes would not help."
     },
     {
-      "id": "s5",
+      "id": "s6",
       "title": "What would you do?",
       "text": "The customer needs relief now, and a lasting fix.",
       "question": "Which action plan is the right one? (immediate + long-term)",
