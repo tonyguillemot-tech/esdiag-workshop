@@ -1,0 +1,134 @@
+{
+  "id": "07",
+  "title": "Recherche lente due aux I/O et au page cache, pas au CPU",
+  "level": "intermediate",
+  "cluster": "atelier-esdiag-07",
+  "context": "Le dashboard SOC « 90 derniers jours » met plus d'une minute à s'afficher et tombe parfois en timeout. Pourtant les nœuds qui portent ces données ne dépassent pas 35 % de CPU.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Où les threads de recherche passent-ils leur temps ?",
+      "text": "Ouvrez **Search Nodes Overview** : le pool `search` des nœuds warm est saturé alors que CPU, GC et heap semblent calmes. Regardez ensuite les hot threads d'un nœud warm dans **Node Detail**.",
+      "open": [
+        {
+          "dashboard": "search-nodes-overview",
+          "label": "Search Nodes Overview"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "Que font les threads `[search]` des nœuds warm ?",
+      "options": [
+        "Ils calculent des agrégations : l'essentiel de leur temps est du CPU",
+        "Ils attendent des verrous détenus par les threads d'indexation",
+        "Ils attendent les résultats des autres nœuds sur le réseau",
+        "Ils attendent surtout (« other ») en lisant des pages mmap, dans `MemorySegmentIndexInput.readBytes`"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Comparez la part de CPU et la part de « other » de chaque thread `[search]`.",
+        "Lisez la méthode en haut de la pile des hot threads."
+      ],
+      "explanation": "Le pool `search` des warm est à **25/25 actifs**, queue de **640**, **1 210 rejets**, alors que le CPU est à **24-36 %**, le GC faible (0,6/s) et le heap à 52 %. Les threads `[search]` sont à **88-99 % de « other » et seulement 3-10 % de CPU**, dans `MemorySegmentIndexInput.readBytes` / `readByte` : ils attendent des lectures de pages mmap."
+    },
+    {
+      "id": "s2",
+      "title": "Que dit l'hôte ?",
+      "text": "Les statistiques système (SAR) de l'hôte warm **es-warm-02** sont disponibles. Ouvrez **Hosts Overview** et regardez le temps CPU, l'attente I/O, les défauts de page et l'utilisation du disque.",
+      "open": [
+        {
+          "dashboard": "hosts-overview",
+          "label": "Hosts Overview"
+        }
+      ],
+      "question": "Quelle description d'es-warm-02 correspond aux données SAR ?",
+      "options": [
+        "CPU utilisateur bas mais %iowait très élevé, des milliers de défauts de page majeurs par seconde et un disque utilisé presque à 100 %",
+        "%usr élevé et %iowait bas : les CPU sont occupés à calculer",
+        "Le disque est presque au repos, le goulot est le réseau",
+        "Swap intensif causé par un heap JVM trop grand"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Comparez %usr et %iowait.",
+        "Regardez `majflt/s` et l'utilisation du disque."
+      ],
+      "explanation": "Sur es-warm-02 : %usr seulement 12-17 % mais **%iowait 38-46 %**, **3 200 à 4 400 `majflt/s`**, disque à **97-99 % d'utilisation** avec un `await` de 31 à 48 ms, et 24 à 31 processus bloqués. `fs.io_stats` montre un `io_time` proche de 100 % de l'uptime."
+    },
+    {
+      "id": "s3",
+      "title": "Mémoire versus données",
+      "text": "Chaque nœud warm a 64 Go de RAM et 31 Go de heap, et porte environ 10,5 To de données sur des disques HDD/st1. Ce qui reste pour le page cache, c'est la RAM moins le heap.",
+      "open": [
+        {
+          "dashboard": "nodes-configuration-overview",
+          "label": "Nodes Configuration Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Quel est le rapport approximatif entre page cache et données sur un nœud warm ?",
+      "options": [
+        "Environ 1:10",
+        "Environ 1:50",
+        "Environ 1:320",
+        "Environ 1:1000"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Calculez (RAM - heap) rapporté au volume de données, dans la même unité.",
+        "33 Go face à environ 10 500 Go."
+      ],
+      "explanation": "(64 - 31) Go de page cache pour **10,5 To**, soit environ **1:320**. Le working set de la requête « 90 jours » ne tient pas en cache : chaque recherche relit les disques lents."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les trois signaux : des threads qui attendent des lectures de pages, un hôte limité par les I/O, un page cache minuscule face aux données.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Les nœuds warm manquent de CPU et le pool de threads de recherche est trop petit",
+        "Densité de données et I/O : chaque recherche relit des disques lents (défauts de page majeurs) car le working set de 90 jours ne tient pas dans le page cache",
+        "La JVM est sous pression mémoire et passe son temps en GC",
+        "Le réseau entre les nœuds hot et warm est saturé"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "CPU, heap et GC sont calmes : que reste-t-il ?"
+      ],
+      "explanation": "Un problème de **densité de données et d'I/O** : les threads de recherche sont occupés à attendre, sans calculer."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le SOC veut que son dashboard 90 jours se charge vite sans attendre un projet matériel.",
+      "question": "Quel plan d'action est le bon ? (immédiat + fond)",
+      "options": [
+        "Augmenter le pool de threads `search` et sa queue, puis ajouter des vCPU",
+        "Augmenter le heap JVM des nœuds warm pour laisser moins de mémoire à l'OS",
+        "Réduire la période par défaut du dashboard et utiliser des runtime fields ou des agrégations pré-calculées (transforms, downsampling) ; sur le fond, déplacer les données anciennes vers le frozen tier avec un cache local adapté, ou des disques plus rapides / plus de RAM / plus de nœuds",
+        "Désactiver les réplicas sur le tier warm pour diviser les lectures par deux"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Réduisez ce que chaque requête doit lire avant d'ajouter des ressources.",
+        "Plus de threads de recherche signifie plus de lectures concurrentes sur les mêmes disques."
+      ],
+      "explanation": "Immédiatement : réduire la période par défaut du dashboard et utiliser des runtime fields ou des agrégations pré-calculées (transforms, downsampling). Sur le fond : déplacer les données anciennes vers le frozen tier avec un cache local adapté, et/ou des disques plus rapides, plus de RAM ou plus de nœuds pour réduire le ratio. Augmenter le pool de threads est inutile : cela ajouterait de la contention I/O."
+    }
+  ]
+}

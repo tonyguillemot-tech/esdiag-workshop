@@ -1,0 +1,124 @@
+{
+  "id": "09",
+  "title": "Snapshot storage overrun from SLM / ILM confusion",
+  "level": "advanced",
+  "cluster": "atelier-esdiag-09",
+  "context": "The object storage bill has exploded. Yet the business retention for security data is only 90 days. The snapshot repository is shared between several uses.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "What does ILM do?",
+      "text": "Open **Lifecycle Overview** and read the `logs-secops` policy: its phases, its actions and the indices it currently manages.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "How does the `logs-secops` ILM policy behave?",
+      "options": [
+        "It never deletes: the `delete` phase is missing, so data lives forever in the repository",
+        "It does its job: frozen as a searchable snapshot at 7 days, then deleted at 90 days along with its snapshot",
+        "It takes a full snapshot of the cluster every night in the `s3-prod-snapshots` repository",
+        "It deletes indices at 90 days but leaves their searchable snapshots behind"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Compare the number of mounted indices with the number of ILM snapshots.",
+        "Check the options of the `delete` action, in particular what happens to the snapshot."
+      ],
+      "explanation": "ILM is correct: daily rollover, **frozen at 7 days** via `searchable_snapshot` in `s3-prod-snapshots`, **deletion at 90 days** with `delete_searchable_snapshot: true`. There are **249 mounted `partial-*` indices and 249 ILM snapshots**, so ILM is not the source of the overrun."
+    },
+    {
+      "id": "s2",
+      "title": "What else writes to the repository?",
+      "text": "Open **Discover** in Kibana (ES|QL mode) and run the query below, replacing `<ID>` with the `diagnostic.id` shown in **Diagnostic List**: `FROM logs-snapshot-esdiag* | WHERE diagnostic.id == \"<ID>\" | EVAL type = CASE(STARTS_WITH(snapshot.name, \"nightly-full\"), \"SLM\", \"ILM searchable snapshot\") | STATS snapshots = COUNT(*), plus_ancien = MIN(snapshot.date), plus_recent = MAX(snapshot.date) BY type`. Adapt it if a field name differs on your instance, then compare the two types.",
+      "question": "What does the second family of snapshots look like?",
+      "options": [
+        "About 250 snapshots, all taken in the last 90 days",
+        "About 100 snapshots, covering the last 30 days",
+        "About 250 snapshots, one per mounted index, over the last 7 days",
+        "730 snapshots covering two years, each holding a large number of indices"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Look at the oldest date of each type and compare it with the 90-day business retention.",
+        "One type has far more snapshots than the other and goes much further back in time."
+      ],
+      "explanation": "The SLM policy `nightly-full-cluster` has **730 snapshots from 4 December 2024 up to yesterday**, each with about 277 indices. Its configuration is `indices: [\"*\"]`, `include_global_state: true`, in **the same repository**, with `expire_after: 730d` and `max_count: 1000`. `slm_stats` shows 746 snapshots taken and only **16 deleted**."
+    },
+    {
+      "id": "s3",
+      "title": "How much is stored?",
+      "text": "Open **Daily Indexing Overview** and read `est_bytes_per_day` for the write indices of the three `*-secops` data streams. **Data Summary** gives you the overall picture. Then reason on how long each mechanism keeps the segments of an index in the repository.",
+      "open": [
+        {
+          "dashboard": "daily-indexing-overview",
+          "label": "Daily Indexing Overview"
+        },
+        {
+          "dashboard": "data-summary",
+          "label": "Data Summary"
+        }
+      ],
+      "question": "Estimate the volume stored in the repository for data whose business retention is 90 days.",
+      "options": [
+        "About 190 TB (daily volume x 90 days)",
+        "About 15 TB, since snapshots are incremental and deduplicated",
+        "About 1.7 PB (daily volume x (730 + 90) days)",
+        "About 5 PB, because replicas are also snapshotted"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Add up the number of days each mechanism keeps a copy of the data.",
+        "Incremental does not mean that an index is kept less long: segments stay referenced as long as one snapshot needs them."
+      ],
+      "explanation": "About **2.1 TB/day** of primary data. An SLM snapshot keeps the segments of each index for **730 days**, and ILM keeps a second, force-merged copy for **90 days**: 2.1 TB x (730 + 90) is roughly **1.7 PB** in the repository, for data whose business retention is **90 days**. The real case that inspired the scenario reached 2.5 PB."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You know what ILM does, what SLM does, and how long each keeps the data.",
+      "question": "What is the root cause?",
+      "options": [
+        "The S3 repository is misconfigured and does not deduplicate segments between snapshots",
+        "Backup (SLM) was confused with tiering and retention (ILM + searchable snapshots): a full-cluster backup keeps for 2 years data that ILM deletes at 90 days, so every index is stored twice",
+        "The ILM `delete` phase does not remove the searchable snapshots, which accumulate",
+        "The `logs-secops` data streams are too large and should be rolled over less often"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Which of the two mechanisms is responsible for long-term data, and which one is only meant for restoring?"
+      ],
+      "explanation": "**Backup (SLM) and tiering/retention (ILM + searchable snapshots) were confused.** The full-cluster backup keeps 2 years of data that ILM deletes at 90 days. During the period where both coexist, each index is stored twice."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The customer wants to stop the cost drift and separate backup from retention.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Restrict SLM to what ILM does not already protect (global state, system indices, `.kibana*`, `.security*`, hot data not yet mounted) with a retention aligned with the real restore need (for example 7-30 days), and let ILM handle the long-term copy",
+        "Delete the ILM policy and rely on SLM alone, with a 90-day retention",
+        "Move the repository to cheaper storage and keep both policies unchanged",
+        "Lower SLM `max_count` to 100 and keep `indices: [\"*\"]` with a 730-day expiry"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Which data really needs a backup, and which is already protected by ILM?",
+        "What recovery point would the business actually accept?"
+      ],
+      "explanation": "Restrict SLM to the **global state, system indices, `.kibana*`, `.security*` and hot data not yet mounted**, and align its retention on the real restore need (for example **7-30 days**). Let ILM handle the long-term copy. Optionally, use a **separate repository for the searchable snapshots** to measure their cost."
+    }
+  ]
+}

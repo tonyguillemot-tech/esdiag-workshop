@@ -1,0 +1,124 @@
+{
+  "id": "01",
+  "title": "Indexing hotspot on a single shard",
+  "level": "basic",
+  "cluster": "atelier-esdiag-01",
+  "context": "The SOC complains that firewall logs arrive minutes late and the ingest team sees 429 errors. \"The cluster has 6 hot nodes, that should be enough.\"",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Who is actually working?",
+      "text": "Open the **Indexing Hotspots - Nodes** dashboard. It compares the indexing time and CPU of every node. Look at the six hot nodes.",
+      "open": [
+        {
+          "dashboard": "f1821606-4f08-4848-986a-e7b68bb94328",
+          "label": "Indexing Hotspots - Nodes"
+        }
+      ],
+      "question": "Which hot nodes carry almost all the indexing time of the cluster?",
+      "options": [
+        "es-hot-01 and es-hot-02",
+        "es-hot-03 and es-hot-05",
+        "All six hot nodes evenly",
+        "es-hot-04 and es-hot-06"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Look for the nodes whose CPU is far above the others.",
+        "Two nodes are close to saturation, the four others are mostly idle."
+      ],
+      "explanation": "**es-hot-03 (CPU 97%) and es-hot-05 (CPU 88%)** carry about 96% of the indexing time. The four other hot nodes sit between 20 and 27% CPU."
+    },
+    {
+      "id": "s2",
+      "title": "Which index, which shard?",
+      "text": "Open **Shard Indexing Hotspots**. It ranks shards by write load. Find the index at the top, and check its settings.",
+      "open": [
+        {
+          "dashboard": "shard-indexing-hotspots",
+          "label": "Shard Indexing Hotspots"
+        }
+      ],
+      "question": "The write index of the `logs-panw.panos-prod` data stream concentrates the load. How many primary shards does it have?",
+      "options": [
+        "1",
+        "3",
+        "6",
+        "12"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Compare the number of shards with the number of hot nodes.",
+        "Look at the number_of_shards of the index with the highest write_load."
+      ],
+      "explanation": "`number_of_shards: 1` and a `write_load` around 8: eight indexing threads running continuously for a single shard. Previous generations of the data stream are also single-shard and sit on the same pair of nodes."
+    },
+    {
+      "id": "s3",
+      "title": "What does the pressure look like?",
+      "text": "Open **Indexing Pressure**, then compare **es-hot-03** with a healthy hot node such as es-hot-01: write thread pool, queue and rejections.",
+      "open": [
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure"
+        }
+      ],
+      "question": "What do you observe on es-hot-03?",
+      "options": [
+        "The write thread pool is saturated (all threads active), the queue is long and there are thousands of rejections",
+        "Heap is full and nodes are garbage collecting continuously",
+        "Disk is almost full and the node is read-only",
+        "Nothing unusual: the clients retry too aggressively"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "429 errors are rejections: which thread pool produces them on indexing?"
+      ],
+      "explanation": "On es-hot-03 the `write` pool is at 16/16 active threads, the queue holds 2,310 operations, there are **48,212 rejections** and 3,904 `primary_rejections` in indexing pressure. Tasks show `bulk[s][p]` lasting up to 38 s."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You now have the three signals: two busy nodes, a single-shard write index, a saturated write pool.",
+      "question": "What is the root cause?",
+      "options": [
+        "The hot nodes are undersized in CPU: the cluster just needs more vCPUs per node",
+        "The data stream's template sets a single primary shard, so all indexing goes through 2 nodes whatever the number of hot nodes",
+        "The bulk requests are too large and the ingest pipeline is too expensive",
+        "ILM rolls the write index over too rarely, so it grows too large"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Why would adding nodes change nothing?"
+      ],
+      "explanation": "A high-volume data stream (about 240 GB/day, 500 M docs/day) whose template imposes **one primary**. All writes go through 2 nodes (primary + replica), so adding hot nodes would not help."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The customer needs relief now, and a lasting fix.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Add 4 hot nodes, then raise the write queue size",
+        "Raise `number_of_shards` to 6 in the template and trigger a manual rollover, then check the write-load distribution",
+        "Increase `refresh_interval` to 60 s and disable replicas permanently",
+        "Restart es-hot-03 and es-hot-05 and move the write index to warm"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Which setting spreads writes across all hot nodes, and how do you apply it without waiting?"
+      ],
+      "explanation": "Set `number_of_shards` to 6 (one per hot node, or a multiple) in the template, then do a **manual rollover** to apply it immediately. In the long term, check the write-load balance (desired balance) and optionally cap `total_shards_per_node` for this data stream."
+    }
+  ]
+}

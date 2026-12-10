@@ -1,0 +1,117 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  let cfg = null, progress = {}, current = null, scenario = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const get = (u) => fetch(u, {cache: 'no-store'}).then((r) => r.json());
+
+  // Dashboard deep link: last 10 years + diagnostic.id filter PINNED (globalState) for this cluster's diagnostic.
+  function dashUrl(dash, nn) {
+    if (!cfg.kibana_url) return '';
+    const base = cfg.kibana_url.replace(/\/+$/, '');
+    const did = (cfg.diag_ids || {})[nn];
+    let g = 'time:(from:now-10y,to:now)';
+    if (did) {
+      g = `filters:!((meta:(alias:!n,disabled:!f,key:diagnostic.id,negate:!f,params:(query:'${did}'),type:phrase),` +
+          `query:(match_phrase:(diagnostic.id:'${did}')),$state:(store:globalState))),` + g;
+    }
+    return `${base}/s/${cfg.space}/app/dashboards#/view/${dash}?_g=(${g})`;
+  }
+
+  async function loadConfig() {
+    cfg = await get('/api/config');
+    document.documentElement.lang = cfg.lang;
+    document.title = cfg.ui.title;
+    $('#brand').textContent = cfg.ui.title;
+    const b = $('#banner');
+    if (cfg.failed) { b.hidden = false; b.className = 'err'; b.textContent = cfg.ui.failed; }
+    else if (!cfg.ready) { b.hidden = false; b.className = ''; b.textContent = cfg.ui.preparing; }
+    else b.hidden = true;
+  }
+
+  async function loadProgress() { progress = await get('/api/progress'); renderNav(); }
+
+  function renderNav() {
+    $('#nav').innerHTML = cfg.scenarios.map((s) => {
+      const p = progress[s.id] || {solved: [], total: s.steps, done: false};
+      return `<a href="#/${s.id}" class="${current === s.id ? 'active' : ''} ${p.done ? 'done' : ''}">` +
+        `<span class="n">${p.done ? '✓' : Number(s.id)}</span><span class="t">${esc(s.title)}<br><span class="p">${p.solved.length}/${p.total}</span></span></a>`;
+    }).join('');
+  }
+
+  async function show(nn) {
+    current = nn;
+    scenario = await get('/api/scenario/' + nn);
+    renderNav(); render();
+  }
+
+  function render() {
+    const ui = cfg.ui, sc = scenario, nn = sc.id;
+    const firstOpen = sc.steps.findIndex((s) => !s.solved);
+    let html = `<h2>${esc(ui.scenarios)} ${nn} · ${esc(sc.title)}</h2>` +
+      `<div class="meta">${esc((ui.level || {})[sc.level] || sc.level || '')} · <code>${esc(sc.cluster)}</code></div>` +
+      `<div class="ctx"><b>${esc(ui.context)}.</b> ${md(sc.context)}</div>`;
+    sc.steps.forEach((s, i) => {
+      const locked = firstOpen !== -1 && i > firstOpen;
+      html += `<section class="step ${s.solved ? 'solved' : ''} ${locked ? 'locked' : ''}" data-step="${s.id}">` +
+        `<h3><span class="badge">${esc(ui.step)} ${i + 1}/${sc.steps.length}</span>${esc(s.title)}</h3>`;
+      if (locked) { html += '</section>'; return; }
+      html += `<div>${md(s.text || '')}</div>`;
+      if (s.open && s.open.length) {
+        html += '<div class="links">' + s.open.map((o) => {
+          const u = dashUrl(o.dashboard, nn);
+          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
+        }).join('') + '</div><div class="note">' + esc(ui.pinnedNote) + ' ' + esc(ui.credentials) + '</div>';
+      }
+      html += `<div class="q">${md(s.question)}</div><div class="note">${esc(s.multi ? ui.pickMany : ui.pickOne)}</div><div class="opts">`;
+      s.options.forEach((o, k) => {
+        const sel = s.solved && (s.correct || []).includes(k);
+        html += `<label class="opt ${sel ? 'good' : ''}"><input type="${s.multi ? 'checkbox' : 'radio'}" name="o-${s.id}" value="${k}" ${s.solved ? 'disabled' : ''} ${sel ? 'checked' : ''}><span>${md(o)}</span></label>`;
+      });
+      html += '</div>';
+      if (s.solved) {
+        html += `<div class="fb ok"><b>${esc(ui.correct)}</b> ${md(s.explanation || '')}</div>`;
+      } else {
+        html += `<div class="row"><button class="btn pri" data-act="check" data-step="${s.id}">${esc(ui.check)}</button></div><div id="fb-${s.id}"></div>`;
+      }
+      html += '</section>';
+    });
+    const p = progress[nn];
+    if (p && p.done) {
+      const idx = cfg.scenarios.findIndex((s) => s.id === nn), nxt = cfg.scenarios[idx + 1];
+      html += `<div class="final"><b>✓ ${esc(ui.done)}.</b>` +
+        (nxt ? ` <a class="btn" href="#/${nxt.id}">${esc(ui.next)} → ${esc(nxt.title)}</a>` : ` ${esc(ui.allDone)}`) + '</div>';
+    }
+    $('#view').innerHTML = html;
+  }
+
+  async function check(stepId) {
+    const sec = document.querySelector(`[data-step="${stepId}"]`);
+    const boxes = [...sec.querySelectorAll('input:checked')].map((i) => Number(i.value));
+    const fb = $('#fb-' + stepId);
+    if (!boxes.length) { fb.innerHTML = `<div class="fb ko">${esc(cfg.ui.pickOne)}</div>`; return; }
+    const r = await fetch('/api/answer', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({scenario: current, step: stepId, choice: boxes})}).then((x) => x.json());
+    if (r.correct) { await loadProgress(); await show(current); return; }
+    let h = `<div class="fb ko">${esc(cfg.ui.wrong)}</div>`;
+    if (r.hint) h += `<div class="fb hint">💡 ${md(r.hint)}</div>`;
+    fb.innerHTML = h;
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="check"]');
+    if (b) check(b.dataset.step);
+  });
+
+  async function route() {
+    const nn = (location.hash.match(/#\/(\d\d)/) || [])[1] || cfg.scenarios[0].id;
+    if (cfg.scenarios.some((s) => s.id === nn)) await show(nn);
+  }
+  window.addEventListener('hashchange', route);
+
+  (async () => {
+    await loadConfig(); await loadProgress(); await route();
+    setInterval(async () => { const was = cfg.ready; await loadConfig(); if (!was && cfg.ready && current) await show(current); }, 5000);
+  })();
+})();

@@ -1,0 +1,41 @@
+Alias Detail|alias-detail
+Allocation Overview|allocation-overview
+Bulk Tasks Overview|bulk-tasks-overview
+Daily Indexing Overview|daily-indexing-overview
+Data Stream Detail|data-stream-detail
+Data Summary|data-summary
+Datastream Operations Overview|datastream-operations-overview
+Diagnostic List|diagnostic-list
+ESDiag Readme|esdiag-readme
+Elasticsearch Cluster Report|elasticsearch-cluster-report
+Elasticsearch Index Operations Change|elasticsearch-index-operations-change
+Elasticsearch Indexing Hotspots - Nodes|f1821606-4f08-4848-986a-e7b68bb94328
+Hosts Overview|hosts-overview
+Index Detail|index-detail
+Index Operations Overview|index-operations-overview
+Index Settings Overview|index-settings-overview
+Index Workload Balance|index-workload-balance
+Indexing Activity Overview|indexing-activity-overview
+Indexing Pressure|indexing-pressure
+Indices Overview|indices-overview
+Ingest Nodes Overview|ingest-nodes-overview
+Ingest Pipeline Detail|ingest-pipeline-detail
+Ingest Pipelines Overview|ingest-pipelines-overview
+Ingest Summary|ingest-summary
+Kubernetes Hosts|kubernetes-hosts
+Kubernetes Operations Overview|kubernetes-operations-overview
+Lifecycle Overview|lifecycle-overview
+Logstash Pipeline Summary|logstash-pipeline-summary
+Node Detail|node-detail
+Node Tasks Overview|node-tasks-overview
+Nodes Configuration Overview|nodes-configuration-overview
+Nodes Summary|nodes-summary
+Search Activity Aging - Alias Name|search-activity-alias
+Search Activity Aging - Data Streams|search-activity-data-stream
+Search Hot Spotting Overview|search-hot-spotting-overview
+Search Nodes Overview|search-nodes-overview
+Search Summary|search-summary
+Shard Indexing Hotspots|shard-indexing-hotspots
+Shards Size Overview|shards-size-overview
+Shared Cache Stats Overview|shared-cache-stats-overview
+Support Performance Triage|support-performance-triage

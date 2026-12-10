@@ -1,0 +1,138 @@
+{
+  "id": "06",
+  "title": "Pression mémoire JVM déguisée en problème CPU",
+  "level": "intermediate",
+  "cluster": "atelier-esdiag-06",
+  "context": "Les recherches des équipes métier sont lentes et échouent parfois. Les nœuds sont à plus de 90 % de CPU. La demande de l'équipe : « doublez les CPU ».",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "La recherche consomme-t-elle vraiment le CPU ?",
+      "text": "Ouvrez **Nodes Summary** et **Node Detail**. Regardez le CPU et la charge des 5 nœuds hot/content, puis les hot threads d'un nœud chargé et le poids de chaque thread `[search]`.",
+      "open": [
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "Que disent les hot threads à propos du CPU ?",
+      "options": [
+        "Les threads `[search]` prennent l'essentiel du CPU : plus de cœurs aideraient",
+        "Les threads `[search]` ne pèsent que 6 à 11 % chacun : l'essentiel des 90 % et plus de CPU est consommé ailleurs",
+        "Le CPU est consommé par des threads `[write]` qui indexent des documents",
+        "Le CPU est consommé par les threads d'élection du master"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Additionnez ce que montrent les hot threads et comparez au CPU total du nœud.",
+        "Regardez le pourcentage de chaque thread `[search]` dans les hot threads."
+      ],
+      "explanation": "Le CPU est à **88-97 % avec une charge d'environ 30**, mais les threads `[search]` ne pèsent que **6 à 11 % chacun**. Le CPU manquant est consommé hors des threads Java applicatifs : **par le garbage collector**."
+    },
+    {
+      "id": "s2",
+      "title": "Que dit la JVM ?",
+      "text": "Ouvrez **Node Detail** et regardez la section JVM : utilisation du heap, compteurs de GC et circuit breakers. Les nœuds ont 128 Go de RAM, mais regardez ce que la JVM a réellement reçu.",
+      "open": [
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Quelle description de la JVM correspond aux données ?",
+      "options": [
+        "Heap bas et GC rare : la JVM est saine",
+        "Surtout des old GC avec de très longues pauses, heap autour de 50 %",
+        "Le heap est correct mais le parent circuit breaker ne se déclenche jamais",
+        "Heap autour de 91 % avec un taux de young GC très élevé et des déclenchements répétés du parent circuit breaker"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Si le CPU n'est pas dans les threads de recherche, qui d'autre tourne dans la JVM ?",
+        "Comparez `collection_count` à `uptime` pour obtenir une fréquence de GC."
+      ],
+      "explanation": "Heap à **91 %**, **170 à 230 young GC par seconde** (environ 119 M de young GC en 6 jours), 1 940 old GC et **342 déclenchements du parent circuit breaker**. Le heap n'est que de **4 Go (`-Xmx4096m`)** sur une machine de 128 Go."
+    },
+    {
+      "id": "s3",
+      "title": "Combien de threads de recherche ?",
+      "text": "Ouvrez **Search Nodes Overview** et **Nodes Configuration Overview**. Les machines ont 32 vCPU. Regardez la taille du pool `search`, sa queue et ses rejets.",
+      "open": [
+        {
+          "dashboard": "search-nodes-overview",
+          "label": "Search Nodes Overview"
+        },
+        {
+          "dashboard": "nodes-configuration-overview",
+          "label": "Nodes Configuration Overview"
+        }
+      ],
+      "question": "Combien de threads le pool `search` a-t-il sur ces nœuds ?",
+      "options": [
+        "7",
+        "32",
+        "49",
+        "16"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "La taille du pool dérive du nombre de processeurs qu'Elasticsearch croit avoir.",
+        "Vérifiez le nombre de processeurs dans la configuration du nœud."
+      ],
+      "explanation": "**7 threads**. Avec 32 processeurs la valeur par défaut serait 49, mais `node.processors: 4` donne 4 × 3/2 + 1 = 7. La queue est pleine (1 000) avec **86 420 rejets**, et `search_coordination` a 3 118 rejets."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les trois signaux : des threads de recherche qui ne sont pas les gros consommateurs de CPU, une JVM prisonnière du GC et un pool de recherche de quelques threads seulement.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Les nœuds manquent réellement de CPU et ont besoin de plus de cœurs",
+        "Une fuite mémoire dans Elasticsearch fait grossir le heap sans limite",
+        "Le heap est sous-dimensionné et le nombre de processeurs bridé, sans doute par des réglages copiés d'un environnement de test : les agrégations remplissent le heap de 4 Go et le GC consomme le CPU",
+        "Trop de shards par nœud saturent le master"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Quel composant consomme du CPU sans apparaître dans les threads de recherche ?"
+      ],
+      "explanation": "Les agrégations remplissent le heap de 4 Go, ce qui provoque des centaines de young GC par seconde : **c'est le GC qui consomme le CPU**. Le faible nombre de threads de recherche ajoute de la file d'attente et des rejets."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le client a demandé de doubler les CPU. Que recommandez-vous ?",
+      "question": "Quel plan d'action est le bon ?",
+      "options": [
+        "Doubler les vCPU et garder les réglages",
+        "Monter le heap à 64 Go (la moitié de la RAM) et garder `node.processors: 4`",
+        "Augmenter la taille de la queue `search` pour absorber les rejets",
+        "Monter le heap à environ 31 Go et retirer `node.processors`, puis revoir les agrégations coûteuses (cardinalité des `terms`)"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Corrigez les deux réglages erronés avant de regarder le matériel.",
+        "Quelle est la limite de taille de heap qui conserve les compressed oops ?"
+      ],
+      "explanation": "Heap à environ **31 Go** : moins de 50 % de la RAM et sous le seuil des compressed oops. Retirez `node.processors`. Revoyez ensuite les agrégations coûteuses (cardinalité des `terms`). Ajouter du CPU ne servirait à rien."
+    }
+  ]
+}

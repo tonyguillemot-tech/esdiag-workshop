@@ -1,0 +1,139 @@
+{
+  "id": "05",
+  "title": "Disk saturation and unbalanced nodes",
+  "level": "basic",
+  "cluster": "atelier-esdiag-05",
+  "context": "An alert says the cluster went RED overnight and the transactional application can no longer write. Yet the infrastructure dashboards show plenty of free disk.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Which nodes are in trouble?",
+      "text": "Open **Allocation Overview** and the **Elasticsearch Cluster Report**. Compare disk usage across the six hot nodes and the two warm nodes.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Elasticsearch Cluster Report"
+        }
+      ],
+      "question": "Which nodes are above the disk watermarks?",
+      "options": [
+        "es-hot-03 and es-hot-04",
+        "The two warm nodes",
+        "es-hot-01 and es-hot-02",
+        "All six hot nodes, evenly"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Look for the nodes whose disk usage stands out from the rest of the hot tier.",
+        "Two hot nodes are far fuller than the four others; the first names in the list."
+      ],
+      "explanation": "**es-hot-01 at 94.1%** (above the 90% high watermark) and **es-hot-02 at 95.8%** (above the 95% flood stage). The four other hot nodes sit at **38%**."
+    },
+    {
+      "id": "s2",
+      "title": "Why don't the others help?",
+      "text": "The four other hot nodes have plenty of room, but nothing moves to them. Open **Index Settings Overview** and inspect the `app-transactions-*` indices: their shard sizes and their settings.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        }
+      ],
+      "question": "Which index setting keeps this whole flow on the two full nodes?",
+      "options": [
+        "`index.routing.allocation.include._name` listing es-hot-01 and es-hot-02",
+        "`index.number_of_replicas` set to 0",
+        "`index.blocks.read_only_allow_delete` set to true",
+        "`index.refresh_interval` set to -1"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Which kind of setting restricts the nodes a shard is allowed to live on?",
+        "Look for an allocation setting on the legacy indices, with explicit node names."
+      ],
+      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, inherited from an old template, pins the whole flow on those two nodes. The legacy indices `app-transactions-000002` to `000009` have shards of **105 to 159 GB**. The `read_only_allow_delete` block you may also see is a consequence of the flood stage, not the cause."
+    },
+    {
+      "id": "s3",
+      "title": "Why RED and not just yellow?",
+      "text": "Open the **Elasticsearch Cluster Report** and **Allocation Overview**. Look at the unassigned shards and at the newest `app-transactions` index.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Elasticsearch Cluster Report"
+        }
+      ],
+      "question": "Why is the cluster RED?",
+      "options": [
+        "Replica shards are missing on the warm nodes",
+        "es-hot-02 left the cluster and its primaries are lost",
+        "The read-only block on the indices makes the primaries unavailable",
+        "A primary shard of the newest write index cannot be assigned: the only nodes allowed to host it are above the high watermark"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Yellow means replicas are missing; red means something else is missing.",
+        "Look at the newest index created by the last rollover."
+      ],
+      "explanation": "The rollover created the new write index **`app-transactions-000010`**, and the **primary of its shard 1 is unassigned** because the only allowed nodes are over the high watermark. A missing primary means RED, with **3 unassigned shards**. The health report shows `disk` and `shards_availability` in red, with a diagnostic citing the `include._name` filter. The read-only block is the reason for the **15,544 `write` rejections**."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the three signals: two nodes beyond the watermarks, an allocation filter on the indices, a primary that cannot be assigned.",
+      "question": "What is the root cause?",
+      "options": [
+        "The disks of the whole hot tier are too small and the cluster needs more storage",
+        "A static allocation filter concentrates a large flow on 2 nodes, with shards whose size was never capped",
+        "The flood stage watermark is set too low and should be raised",
+        "The warm nodes are refusing the data that ILM tries to move to them"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Four nodes are at 38%: the problem is not the total capacity.",
+        "What prevents the balancer from using them?"
+      ],
+      "explanation": "The `app-legacy` policy rolls over at `max_age: 30d` **without `max_primary_shard_size`**, so shards grew to 105-159 GB, and the `_name` filter keeps them on 2 nodes. The 4 other hot nodes cannot relieve the first two."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The application cannot write right now, and the next rollover will hit the same wall.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Raise the flood stage watermark to 99% and keep the filter",
+        "Delete the `read_only_allow_delete` block by hand and add disk to es-hot-01 and es-hot-02",
+        "Remove the `_name` filter so the balancer redistributes to the 38% nodes, then add `max_primary_shard_size: 50gb` to the policy and move to a data stream",
+        "Add two warm nodes and force-move the legacy indices to them"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Fix what pins the shards before anything else.",
+        "Think of both the allocation filter and the shard size cap."
+      ],
+      "explanation": "Remove the `_name` filter: the balancer moves shards to the 38% nodes, and once below the high watermark the block is lifted automatically (since 7.4). Long term, add `max_primary_shard_size: 50gb` to the policy and migrate to a data stream. In an emergency, delete or snapshot the oldest indices."
+    }
+  ]
+}

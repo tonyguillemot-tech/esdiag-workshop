@@ -1,0 +1,134 @@
+{
+  "id": "07",
+  "title": "Slow search caused by I/O and page cache, not CPU",
+  "level": "intermediate",
+  "cluster": "atelier-esdiag-07",
+  "context": "The SOC \"last 90 days\" dashboard takes more than a minute to render and sometimes times out. Yet the nodes holding this data never exceed 35% CPU.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Where do search threads spend their time?",
+      "text": "Open **Search Nodes Overview**: the `search` pool of the warm nodes is saturated while CPU, GC and heap look calm. Then look at the hot threads of a warm node in **Node Detail**.",
+      "open": [
+        {
+          "dashboard": "search-nodes-overview",
+          "label": "Search Nodes Overview"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "What do the `[search]` threads of the warm nodes do?",
+      "options": [
+        "They compute aggregations: most of their time is CPU",
+        "They wait for locks held by the indexing threads",
+        "They wait for results from the other nodes over the network",
+        "They mostly wait (\"other\") while reading mmap pages, in `MemorySegmentIndexInput.readBytes`"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Compare the CPU share and the \"other\" share of each `[search]` thread.",
+        "Read the method at the top of the stack of the hot threads."
+      ],
+      "explanation": "The warm `search` pool is at **25/25 active**, queue **640**, **1,210 rejections**, yet CPU is at **24-36%**, GC low (0.6/s) and heap at 52%. The `[search]` threads show **88-99% \"other\" and only 3-10% CPU**, in `MemorySegmentIndexInput.readBytes` / `readByte`: they wait for mmap page reads."
+    },
+    {
+      "id": "s2",
+      "title": "What does the host say?",
+      "text": "The system statistics (SAR) of the warm host **es-warm-02** are available. Open **Hosts Overview** and look at CPU time, I/O wait, page faults and disk utilisation.",
+      "open": [
+        {
+          "dashboard": "hosts-overview",
+          "label": "Hosts Overview"
+        }
+      ],
+      "question": "Which description of es-warm-02 matches the SAR data?",
+      "options": [
+        "Low user CPU but very high %iowait, thousands of major page faults per second and a disk almost 100% utilised",
+        "High %usr and low %iowait: the CPUs are busy computing",
+        "The disk is mostly idle, the bottleneck is the network",
+        "Heavy swapping caused by the JVM heap being too large"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Compare %usr and %iowait.",
+        "Look at `majflt/s` and the disk utilisation."
+      ],
+      "explanation": "On es-warm-02: %usr only 12-17% but **%iowait 38-46%**, **3,200 to 4,400 `majflt/s`**, disk at **97-99% utilisation** with `await` of 31 to 48 ms, and 24 to 31 blocked processes. `fs.io_stats` shows `io_time` close to 100% of uptime."
+    },
+    {
+      "id": "s3",
+      "title": "Memory versus data",
+      "text": "Each warm node has 64 GB of RAM and 31 GB of heap, and holds about 10.5 TB of data on HDD/st1 disks. What remains for the page cache is RAM minus heap.",
+      "open": [
+        {
+          "dashboard": "nodes-configuration-overview",
+          "label": "Nodes Configuration Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "What is the approximate ratio between page cache and data on a warm node?",
+      "options": [
+        "About 1:10",
+        "About 1:50",
+        "About 1:320",
+        "About 1:1000"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Compute (RAM - heap) divided into the data volume, in the same unit.",
+        "33 GB against about 10,500 GB."
+      ],
+      "explanation": "(64 - 31) GB of page cache for **10.5 TB**, so about **1:320**. The working set of the \"90 days\" query does not fit in cache: every search re-reads the slow disks."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the three signals: threads waiting on page reads, an I/O-bound host, a tiny page cache compared with the data.",
+      "question": "What is the root cause?",
+      "options": [
+        "The warm nodes lack CPU and the search thread pool is too small",
+        "Data density and I/O: each search re-reads slow disks (major page faults) because the 90-day working set does not fit in the page cache",
+        "The JVM is under memory pressure and spends its time in GC",
+        "The network between the hot and warm nodes is saturated"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "CPU, heap and GC are all calm: what is left?"
+      ],
+      "explanation": "A problem of **data density and I/O**: the search threads are busy waiting, not computing."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The SOC wants its 90-day dashboard to load quickly without waiting for a hardware project.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Increase the `search` thread pool and its queue, then add vCPUs",
+        "Raise the JVM heap on the warm nodes to leave less for the OS",
+        "Shorten the dashboard's default period and use runtime fields or pre-computed aggregations (transforms, downsampling); long term, move old data to the frozen tier with a suitable local cache, or faster disks / more RAM / more nodes",
+        "Disable replicas on the warm tier to halve the reads"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Reduce what each query has to read before adding resources.",
+        "More search threads would mean more concurrent reads on the same disks."
+      ],
+      "explanation": "Immediately: shorten the dashboard's default period and use runtime fields or pre-computed aggregations (transforms, downsampling). Long term: move old data to the frozen tier with a suitable local cache, and/or faster disks, more RAM or more nodes to reduce the ratio. Raising the thread pool is useless: it would add I/O contention."
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "id": "09",
+  "title": "Surcoût de stockage de snapshots par confusion SLM / ILM",
+  "level": "advanced",
+  "cluster": "atelier-esdiag-09",
+  "context": "La facture de stockage objet a explosé. La rétention métier des données de sécurité est pourtant de 90 jours. Le dépôt de snapshots est partagé entre plusieurs usages.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Que fait ILM ?",
+      "text": "Ouvrez **Lifecycle Overview** et lisez la politique `logs-secops` : ses phases, ses actions et les index qu'elle gère actuellement.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "Comment la politique ILM `logs-secops` se comporte-t-elle ?",
+      "options": [
+        "Elle ne supprime jamais : la phase `delete` est absente, donc les données vivent éternellement dans le dépôt",
+        "Elle fait son travail : frozen en searchable snapshot à 7 jours, puis suppression à 90 jours avec son snapshot",
+        "Elle prend un snapshot complet du cluster chaque nuit dans le dépôt `s3-prod-snapshots`",
+        "Elle supprime les index à 90 jours mais laisse derrière elle leurs searchable snapshots"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Comparez le nombre d'index montés avec le nombre de snapshots ILM.",
+        "Vérifiez les options de l'action `delete`, notamment ce qu'il advient du snapshot."
+      ],
+      "explanation": "ILM est correct : rollover quotidien, **frozen à 7 jours** via `searchable_snapshot` dans `s3-prod-snapshots`, **suppression à 90 jours** avec `delete_searchable_snapshot: true`. On compte **249 index `partial-*` montés et 249 snapshots ILM** : ILM n'est pas la source du surcoût."
+    },
+    {
+      "id": "s2",
+      "title": "Qu'est-ce qui écrit d'autre dans le dépôt ?",
+      "text": "Ouvrez **Discover** dans Kibana (mode ES|QL) et lancez la requête ci-dessous en remplaçant `<ID>` par le `diagnostic.id` affiché dans **Diagnostic List** : `FROM logs-snapshot-esdiag* | WHERE diagnostic.id == \"<ID>\" | EVAL type = CASE(STARTS_WITH(snapshot.name, \"nightly-full\"), \"SLM\", \"ILM searchable snapshot\") | STATS snapshots = COUNT(*), plus_ancien = MIN(snapshot.date), plus_recent = MAX(snapshot.date) BY type`. Adaptez-la si un nom de champ diffère sur votre instance, puis comparez les deux types.",
+      "question": "À quoi ressemble la seconde famille de snapshots ?",
+      "options": [
+        "Environ 250 snapshots, tous pris dans les 90 derniers jours",
+        "Environ 100 snapshots, couvrant les 30 derniers jours",
+        "Environ 250 snapshots, un par index monté, sur les 7 derniers jours",
+        "730 snapshots couvrant deux ans, chacun contenant un grand nombre d'index"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Regardez la date la plus ancienne de chaque type et comparez-la à la rétention métier de 90 jours.",
+        "Un type a beaucoup plus de snapshots que l'autre et remonte bien plus loin dans le temps."
+      ],
+      "explanation": "La politique SLM `nightly-full-cluster` compte **730 snapshots du 4 décembre 2024 à hier**, avec environ 277 index chacun. Sa configuration : `indices: [\"*\"]`, `include_global_state: true`, dans **le même dépôt**, avec `expire_after: 730d` et `max_count: 1000`. `slm_stats` indique 746 snapshots pris et seulement **16 supprimés**."
+    },
+    {
+      "id": "s3",
+      "title": "Combien est stocké ?",
+      "text": "Ouvrez **Daily Indexing Overview** et lisez `est_bytes_per_day` des write index des trois data streams `*-secops`. **Data Summary** donne la vue d'ensemble. Raisonnez ensuite sur la durée pendant laquelle chaque mécanisme conserve les segments d'un index dans le dépôt.",
+      "open": [
+        {
+          "dashboard": "daily-indexing-overview",
+          "label": "Daily Indexing Overview"
+        },
+        {
+          "dashboard": "data-summary",
+          "label": "Data Summary"
+        }
+      ],
+      "question": "Estimez le volume stocké dans le dépôt pour des données dont la rétention métier est de 90 jours.",
+      "options": [
+        "Environ 190 To (volume journalier x 90 jours)",
+        "Environ 15 To, car les snapshots sont incrémentaux et dédupliqués",
+        "Environ 1,7 Po (volume journalier x (730 + 90) jours)",
+        "Environ 5 Po, car les replicas sont aussi snapshotés"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Additionnez le nombre de jours pendant lesquels chaque mécanisme garde une copie des données.",
+        "Incrémental ne veut pas dire qu'un index est gardé moins longtemps : les segments restent référencés tant qu'un snapshot en a besoin."
+      ],
+      "explanation": "Environ **2,1 To/jour** de données primaires. Un snapshot SLM conserve les segments de chaque index pendant **730 jours** et ILM en garde une seconde copie, force-mergée, pendant **90 jours** : 2,1 To x (730 + 90) donne environ **1,7 Po** dans le dépôt, pour des données dont la rétention métier est de **90 jours**. Le cas réel qui a inspiré le scénario atteignait 2,5 Po."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous savez ce que fait ILM, ce que fait SLM et combien de temps chacun garde les données.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Le dépôt S3 est mal configuré et ne déduplique pas les segments entre snapshots",
+        "On a confondu sauvegarde (SLM) et tiering / rétention (ILM + searchable snapshots) : une sauvegarde complète du cluster garde 2 ans des données qu'ILM supprime à 90 jours, donc chaque index est stocké deux fois",
+        "La phase `delete` d'ILM ne supprime pas les searchable snapshots, qui s'accumulent",
+        "Les data streams `logs-secops` sont trop volumineux et le rollover devrait être moins fréquent"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Lequel des deux mécanismes est responsable des données à long terme, et lequel ne sert qu'à restaurer ?"
+      ],
+      "explanation": "**On a confondu sauvegarde (SLM) et tiering / rétention (ILM + searchable snapshots).** La sauvegarde complète du cluster garde 2 ans de données qu'ILM supprime à 90 jours. Pendant la période où les deux coexistent, chaque index est stocké 2 fois."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le client veut arrêter la dérive des coûts et séparer sauvegarde et rétention.",
+      "question": "Quel plan d'action est le bon ? (immédiat + fond)",
+      "options": [
+        "Limiter SLM à ce qu'ILM ne protège pas déjà (état global, index système, `.kibana*`, `.security*`, données hot non encore montées) avec une rétention alignée sur le besoin de restauration réel (par exemple 7-30 jours), et laisser ILM gérer la copie longue durée",
+        "Supprimer la politique ILM et s'appuyer sur SLM seul, avec 90 jours de rétention",
+        "Déplacer le dépôt vers un stockage moins cher en gardant les deux politiques inchangées",
+        "Baisser le `max_count` SLM à 100 en gardant `indices: [\"*\"]` et une expiration à 730 jours"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Quelles données ont réellement besoin d'une sauvegarde, et lesquelles sont déjà protégées par ILM ?",
+        "Quel point de reprise le métier accepterait-il réellement ?"
+      ],
+      "explanation": "Limiter SLM à **l'état global, aux index système, à `.kibana*`, `.security*` et aux données hot non encore montées**, et aligner sa rétention sur le besoin de restauration réel (par exemple **7-30 jours**). Laisser ILM gérer la copie longue durée. Éventuellement, utiliser un **dépôt séparé pour les searchable snapshots** afin d'en mesurer le coût."
+    }
+  ]
+}

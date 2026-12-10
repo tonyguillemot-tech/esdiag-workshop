@@ -1,0 +1,134 @@
+{
+  "id": "10",
+  "title": "Snapshots orphelins après évolution d'une politique ILM",
+  "level": "advanced",
+  "cluster": "atelier-esdiag-10",
+  "context": "Après une correction récente de la politique ILM d'archivage, un opérateur a lancé un « nettoyage » du dépôt. Depuis, les mappings mettent des minutes à s'appliquer, ILM ne progresse plus et le snapshot quotidien échoue.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Que fait le master ?",
+      "text": "Ouvrez **Node Tasks Overview** et **Nodes Summary**. Regardez les tâches longues, les pending tasks du cluster et la charge des trois masters dédiés (4 vCPU, 8 Go de heap chacun).",
+      "open": [
+        {
+          "dashboard": "node-tasks-overview",
+          "label": "Node Tasks Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Qu'est-ce qui occupe le master ?",
+      "options": [
+        "Un seul appel `cluster:admin/snapshot/delete`, très volumineux, avec des pending tasks qui attendent jusqu'à 26 minutes",
+        "De fréquentes mises à jour du cluster state causées par les créations d'index à chaque rollover",
+        "Une restauration de snapshot depuis le dépôt `s3-archive`",
+        "Une boucle d'élection entre les trois masters"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Regardez la tâche la plus ancienne sur le master élu.",
+        "Regardez les pending tasks : derrière quoi attendent-elles ?"
+      ],
+      "explanation": "Une **tâche `cluster:admin/snapshot/delete` tourne depuis 2 h 40**, lancée en un seul appel sur environ 1 434 snapshots. On compte **189 pending tasks**, jusqu'à **26 minutes** d'attente (`delete snapshot ...`, `update snapshot state`, `ilm-execute-cluster-state-steps`). es-master-02 est à 94 % de CPU et 89 % de heap ; le pool `snapshot_meta` est à 12/12 avec **3 412 en file** et `management` en a 214."
+    },
+    {
+      "id": "s2",
+      "title": "Quels snapshots ne correspondent plus à rien ?",
+      "text": "Ouvrez **Discover** dans Kibana (mode ES|QL) et lancez : `FROM logs-snapshot-esdiag* | WHERE diagnostic.id == \"<ID>\" AND snapshot.name LIKE \"*-logs-archive-*\" | STATS snapshots = COUNT(*) BY snapshot.date | SORT snapshot.date` (prenez `<ID>` dans **Diagnostic List** ; adaptez si un nom de champ diffère sur votre instance). Comparez les dates avec la rétention de la politique, et avec les index encore présents dans **Indices Overview** (`.ds-...` et `partial-...`).",
+      "open": [
+        {
+          "dashboard": "indices-overview",
+          "label": "Indices Overview"
+        },
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "Combien de snapshots ILM du dépôt `s3-archive` ne correspondent plus à aucun index ?",
+      "options": [
+        "Environ 190, soit à peu près le nombre de pending tasks",
+        "Environ 6, les index bloqués en phase `delete`",
+        "Environ 1 430, sur environ 1 740 snapshots ILM",
+        "Tous, car le dépôt n'a jamais été nettoyé"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Comptez les snapshots, puis comptez les index qui pourraient leur correspondre.",
+        "Regardez la plage de dates : quels snapshots sont bien plus vieux que la rétention de la politique ?"
+      ],
+      "explanation": "Le dépôt `s3-archive` contient **1 740 snapshots ILM, dont 1 434 orphelins** : leur index n'existe plus, ni en `.ds-...` ni en `partial-...`. Ces snapshots datent de **juillet 2024 à juillet 2026**, bien au-delà de la rétention de 180 jours."
+    },
+    {
+      "id": "s3",
+      "title": "Pourquoi existent-ils ?",
+      "text": "Toujours dans **Lifecycle Overview**, regardez les index actuellement en phase `delete` de la politique `logs-archive` et inspectez leur `phase_execution` : version de la politique et contenu de l'action `delete`.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "Quelle trace de l'ancienne politique trouvez-vous ?",
+      "options": [
+        "Des index en `delete` qui attendent `wait_for_snapshot` avec `delete_searchable_snapshot: true`, en version 9 de la politique",
+        "6 index en `delete` dont le `phase_execution` est en version 5, avec `delete_searchable_snapshot: false` et `wait_for_snapshot`",
+        "Aucune trace : la politique a toujours été en version 9 et n'a jamais changé",
+        "Des index en phase `frozen` montés deux fois depuis deux dépôts différents"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "ILM met en cache la définition d'une phase à l'entrée de l'index dans cette phase.",
+        "Comparez le numéro de version dans `phase_execution` avec la version actuelle de la politique."
+      ],
+      "explanation": "**6 index en phase `delete` ont un `phase_execution` en version 5**, avec `delete: {delete_searchable_snapshot: false}` et `wait_for_snapshot`. ILM met en cache la définition de phase à l'entrée dans la phase : c'est l'ancien comportement qui a laissé les snapshots derrière lui. La politique `logs-archive` est maintenant en **version 9**, modifiée **il y a 3 jours**."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les orphelins, leur origine et l'effet de la purge sur le master.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Le dépôt `s3-archive` est corrompu et le master n'arrive pas à lire ses métadonnées",
+        "La version actuelle de la politique (v9) ne supprime pas les searchable snapshots, donc les orphelins continuent de s'accumuler",
+        "Les masters sont sous-dimensionnés, ce qui explique à lui seul la saturation quelle que soit l'opération lancée",
+        "Les anciennes versions de la politique supprimaient les index sans leurs searchable snapshots (orphelins), puis l'historique a été nettoyé en une seule suppression massive qui monopolise le master et bloque ILM, SLM et les mises à jour de mapping"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Il y a deux causes successives, l'une dans le passé et l'autre ces dernières heures."
+      ],
+      "explanation": "1. Les versions précédentes de la politique supprimaient les index **sans** supprimer leurs searchable snapshots, ce qui a laissé environ 1 400 orphelins (coût de stockage). 2. La politique a été corrigée, puis on a rattrapé l'historique **en une seule suppression massive**, qui monopolise le master (métadonnées du dépôt, cluster state). Effets de bord : 6 index ILM stagnants (health jaune), SLM `daily-archive` en échec avec *cannot snapshot while a snapshot deletion is in-progress*, rétention SLM en timeout 11 fois et opérations `put-mapping` retardées."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le nettoyage doit se terminer sans pénaliser la production, et ne plus se reproduire.",
+      "question": "Quel plan d'action est le bon ? (immédiat + fond)",
+      "options": [
+        "Ne rien annuler et attendre, puis augmenter la taille du pool `snapshot_meta` sur tous les nœuds",
+        "Supprimer les orphelins par lots (quelques dizaines par appel, hors heures de pointe) en surveillant `pending_tasks` et `snapshot_meta`, puis lancer `POST _snapshot/s3-archive/_cleanup` et auditer les orphelins après tout changement de `delete_searchable_snapshot`",
+        "Supprimer le dépôt `s3-archive` et le déclarer à nouveau pour repartir d'un état propre",
+        "Revenir à la version 5 de la politique pour qu'ILM arrête de supprimer des index pendant la purge"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Comment étaler la charge d'une purge dans le temps ?",
+        "Que faut-il vérifier et documenter à chaque changement de `delete_searchable_snapshot` ?"
+      ],
+      "explanation": "Supprimer les orphelins **par lots** (quelques dizaines par appel, hors heures de pointe) en surveillant `pending_tasks` et `snapshot_meta`. Après la purge, lancer `POST _snapshot/s3-archive/_cleanup`. À long terme : des masters dédiés mieux dimensionnés, documenter tout changement de `delete_searchable_snapshot` et auditer les orphelins (snapshots ILM sans index `partial-*` correspondant)."
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "id": "03",
+  "title": "Too frequent ILM rollover",
+  "level": "basic",
+  "cluster": "atelier-esdiag-03",
+  "context": "The platform team notices that the index list \"explodes\" and that ILM always seems busy. Yet the volume of Kubernetes logs has not changed.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "How many rollovers?",
+      "text": "Open **Lifecycle Overview** and **Data Stream Detail** for the `logs-kubernetes.container_logs-prod` data stream. Look at its generation and its backing indices.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        },
+        {
+          "dashboard": "data-stream-detail",
+          "label": "Data Stream Detail"
+        }
+      ],
+      "question": "How many rollovers occurred over the last 24 hours?",
+      "options": [
+        "1, as expected with a daily rollover",
+        "4",
+        "17, about one every 76 minutes",
+        "48, one every 30 minutes"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Compare the data stream generation with its age.",
+        "Count the backing indices created over 7 days and the creation times of the latest ones."
+      ],
+      "explanation": "**17 rollovers in 24 hours**, about one every 76 minutes (between 72 and 94 minutes). The data stream is at **generation 1,534** and has **133 backing indices over 7 days**."
+    },
+    {
+      "id": "s2",
+      "title": "What triggers them?",
+      "text": "Look at the ILM policy `logs-k8s-prod` and at the size and shard count of the latest backing indices. Use **Lifecycle Overview** and **Index Settings Overview**.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        },
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        }
+      ],
+      "question": "Which condition triggers the rollovers?",
+      "options": [
+        "`max_age: 1d`: the indices are rolled over every day",
+        "`max_primary_shard_size: 30gb`: the single primary shard reaches the cap in about 75 minutes",
+        "A script or an operator triggering manual rollovers",
+        "A `max_docs` condition set too low in the policy"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "The rollovers are far more frequent than `max_age` would allow, so something else triggers them."
+      ],
+      "explanation": "The policy rolls over at `max_primary_shard_size: 30gb` or `max_age: 1d`, and the data stream has **1 primary**. Each generation reaches about 28-30 GB in 75 minutes, i.e. about **650 GB per day** on a single shard, so the size cap fires long before the age."
+    },
+    {
+      "id": "s3",
+      "title": "Is storage efficient?",
+      "text": "Open **Daily Indexing Overview** and **Index Settings Overview** and look at the average size of a document on disk, and at the storage mode and mapping of the backing indices.",
+      "open": [
+        {
+          "dashboard": "daily-indexing-overview",
+          "label": "Daily Indexing Overview"
+        },
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        }
+      ],
+      "question": "What do you find?",
+      "options": [
+        "About 200 bytes per document: storage is efficient",
+        "About 1.5 KB per document, in `standard` mode (stored `_source`, default codec), with a dynamic mapping carrying about 330 `kubernetes.labels.*` / `annotations.*` fields",
+        "About 1.5 KB per document, only because every index has 2 replicas",
+        "About 1.5 KB per document, with `index.mode: logsdb` and synthetic source already enabled"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Divide the size on disk by the number of documents, then check the storage mode."
+      ],
+      "explanation": "About **1.5 KB per document** on disk, in `standard` mode (stored `_source`, `default` codec): neither LogsDB nor synthetic source. The mapping is dynamic, with about **330** `kubernetes.labels.*` / `annotations.*` fields (the field limit was raised to 5,000)."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the three signals: 17 rollovers per day, a size-based trigger on a single primary, and a poorly compressed storage format.",
+      "question": "What is the root cause?",
+      "options": [
+        "The log volume has grown a lot and ILM cannot keep up",
+        "ILM is malfunctioning and triggers rollovers for no reason",
+        "`max_age` is set too low in the policy",
+        "The whole daily volume is concentrated on a single primary with a lowered size cap (30 GB), and the storage format is not compressed (no LogsDB, no synthetic source)"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "The volume did not change, so what makes each generation fill up so fast?"
+      ],
+      "explanation": "The daily volume goes through **a single primary** with a cap lowered to 30 GB, and the data is **stored without compression gains**, with Kubernetes labels massively indexed. The result: 266 shards for this one data stream, a force merge in warm for every small generation, `rollover_index` and `ilm-execute-cluster-state-steps` tasks in the pending tasks, and warm nodes with 136 shards each."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The customer wants ILM to calm down and the shard count to go down.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Raise `max_age` to 7d and raise `cluster.max_shards_per_node`",
+        "Raise `max_primary_shard_size` to 200gb while keeping a single primary",
+        "Use 3-4 primaries and go back to the default `max_primary_shard_size: 50gb`, then enable `index.mode: logsdb` and map `kubernetes.labels` as `flattened`",
+        "Shorten the retention of the data stream so that old indices disappear sooner"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Spread the writes over more primaries and reduce the size of the data on disk."
+      ],
+      "explanation": "Go to **3-4 primaries** with the default `max_primary_shard_size: 50gb`, enable `index.mode: logsdb` (synthetic source and index sorting, commonly 50-65% less storage) and map `kubernetes.labels` as `flattened`. The target: one rollover every 8-12 hours and 3 to 4 times fewer shards."
+    }
+  ]
+}

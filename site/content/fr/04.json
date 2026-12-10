@@ -1,0 +1,136 @@
+{
+  "id": "04",
+  "title": "Shards vides qui faussent l'équilibrage",
+  "level": "basic",
+  "cluster": "atelier-esdiag-04",
+  "context": "Deux nœuds hot sont presque pleins et très chargés, les deux autres ne font presque rien. Pourtant, « le cluster est équilibré : chaque nœud a le même nombre de shards ». La limite de shards par nœud a déjà été relevée une fois.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Combien de shards ?",
+      "text": "Ouvrez **Shards Size Overview** et **Indices Overview**. Comptez les shards du cluster et regardez leur taille.",
+      "open": [
+        {
+          "dashboard": "shards-size-overview",
+          "label": "Shards Size Overview"
+        },
+        {
+          "dashboard": "indices-overview",
+          "label": "Indices Overview"
+        }
+      ],
+      "question": "Combien de shards le cluster compte-t-il, et combien sont vides ?",
+      "options": [
+        "Environ 1 500 shards, dont 120 vides",
+        "2 792 shards, dont 410 vides (environ 15 %)",
+        "2 792 shards, dont 2 378 vides (85 %)",
+        "487 shards, aucun vide"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Comparez le nombre de shards au nombre d'index et à la taille de chaque shard.",
+        "Filtrez les shards qui contiennent 0 document ou quelques octets."
+      ],
+      "explanation": "Le cluster compte **2 792 shards, dont 2 378 vides (85 %)**, répartis dans **487 index**. La limite `cluster.max_shards_per_node` a été relevée à 1 500."
+    },
+    {
+      "id": "s2",
+      "title": "Équilibré ou non ?",
+      "text": "Ouvrez **Allocation Overview** et **Nodes Summary**. Comparez les quatre nœuds hot : nombre de shards, usage disque et CPU.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Comment shards, disque et CPU sont-ils répartis entre les nœuds hot ?",
+      "options": [
+        "Le nombre de shards est identique (688 / 687) mais pas le disque : 76 % et CPU ~70 % sur es-hot-01 et es-hot-02, 4 % et 12-14 % sur es-hot-03 et es-hot-04",
+        "es-hot-01 et es-hot-02 portent beaucoup plus de shards que les deux autres",
+        "Nombre de shards, disque et CPU sont tous similaires : le problème est ailleurs",
+        "Le disque est équilibré à environ 40 % partout, seul le CPU diffère"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "L'affirmation du client est vraie, mais pour une seule métrique.",
+        "Comparez le nombre de shards au pourcentage de disque de chaque nœud hot."
+      ],
+      "explanation": "Le nombre de shards paraît parfaitement équilibré (**688 sur es-hot-01/02, 687 sur es-hot-03/04**) mais pas le disque : **76 %** sur es-hot-01/02 (CPU ~70 %) contre **4 %** sur es-hot-03/04 (CPU 12-14 %). Les shards vides sont environ 550 par nœud sur es-hot-01/02 et environ 640 sur es-hot-03/04."
+    },
+    {
+      "id": "s3",
+      "title": "D'où viennent ces index ?",
+      "text": "Ouvrez **Index Settings Overview** et **Datastream Operations Overview**. Regardez les noms et les dates des index, ainsi que les tâches en attente dans le cluster.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "datastream-operations-overview",
+          "label": "Datastream Operations Overview"
+        }
+      ],
+      "question": "Qu'est-ce qui explique ces milliers de shards vides ?",
+      "options": [
+        "Un rollover de data stream par tenant, exécuté chaque jour par ILM",
+        "Une restauration de snapshot qui a recréé d'anciens index sans leurs données",
+        "Des clients qui créent un index à la première écriture, puis cessent d'écrire",
+        "Un script qui pré-crée les index journaliers `saas-audit-<tenant>-YYYY.MM.dd` pour les 45 tenants, y compris pour des jours futurs, alors que seuls 9 tenants écrivent"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Regardez les dates dans les noms d'index : sont-elles toutes dans le passé ?"
+      ],
+      "explanation": "Les index `saas-audit-<tenant>-YYYY.MM.dd` ont **3 primaries + 1 replica**, un par tenant et par jour, pour **45 tenants**. Seuls 9 tenants écrivent, et 2 d'entre eux (t101, t104) produisent des shards de ~60 Go. L'indice clé : il existe des index **datés de jours futurs (J+1 à J+3)** et les pending tasks contiennent des `create-index […-2026.12.07]` : un script pré-crée les index pour tous les tenants."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les signaux : 85 % de shards vides, un nombre de shards parfaitement égal mais un disque très inégal, et des index créés à l'avance pour chaque tenant.",
+      "question": "Pourquoi le balancer ne corrige-t-il rien ?",
+      "options": [
+        "Le balancer est désactivé ou défaillant et nécessite un reroute manuel",
+        "Le pré-provisionnement d'index journaliers crée des milliers de shards vides qui consomment des slots d'allocation : le balancer voit 688 shards partout et juge le cluster équilibré, alors que les gros shards actifs restent sur es-hot-01/02",
+        "Le relèvement de `max_shards_per_node` à 1 500 empêche le balancer de déplacer des shards",
+        "Un filtre d'allocation épingle les gros index sur es-hot-01 et es-hot-02"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Que compte le balancer pour décider que les nœuds sont équilibrés ?"
+      ],
+      "explanation": "Le pré-provisionnement d'index journaliers, multiplié par le nombre de tenants inactifs, génère des milliers de shards vides. Ils consomment des slots d'allocation : le balancer voit le même nombre de shards partout. Les gros shards actifs restent concentrés sur es-hot-01/02, et le relèvement de `max_shards_per_node` a **masqué le symptôme**."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le client veut que les deux nœuds hot chargés respirent, et que le problème ne revienne pas.",
+      "question": "Quel plan d'action est le bon ? (immédiat + de fond)",
+      "options": [
+        "Relever à nouveau `max_shards_per_node` et ajouter deux nœuds hot",
+        "Faire un forcemerge de tous les index, puis les réduire à 1 primary avec shrink",
+        "Supprimer les index vides et redescendre `max_shards_per_node` ; supprimer le pré-provisionnement et passer à des data streams (un par tenant actif) avec `min_docs` et ILM, avec 1 primary pour les petits tenants",
+        "Rerouter manuellement chaque semaine les gros shards vers es-hot-03 et es-hot-04"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Supprimez la cause des shards vides : un index ne devrait exister que s'il reçoit des données."
+      ],
+      "explanation": "Supprimer le pré-provisionnement et passer à des **data streams**, éventuellement un par tenant actif, avec `min_docs` et ILM : un index n'est alors créé que s'il reçoit des données. Mettre **1 primary** pour les petits tenants. Supprimer les index vides et redescendre `max_shards_per_node`."
+    }
+  ]
+}

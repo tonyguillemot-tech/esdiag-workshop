@@ -1,0 +1,167 @@
+{
+  "id": "02",
+  "title": "Retard d'ingestion sur un chargement massif",
+  "level": "basic",
+  "cluster": "atelier-esdiag-02",
+  "context": "Un test de charge (rechargement d'un jeu de données de référence) devait durer quelques minutes. Il tourne depuis le début de la nuit. Le cluster tourne sur Kubernetes.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Depuis combien de temps, et où en est-on ?",
+      "text": "Ouvrez **Node Tasks Overview** et **Bulk Tasks Overview**. Repérez les tâches de longue durée du cluster et leur statut.",
+      "open": [
+        {
+          "dashboard": "node-tasks-overview",
+          "label": "Node Tasks Overview"
+        },
+        {
+          "dashboard": "bulk-tasks-overview",
+          "label": "Bulk Tasks Overview"
+        }
+      ],
+      "question": "Depuis combien de temps la tâche de reindex tourne-t-elle, et quelle part est faite ?",
+      "options": [
+        "Environ 20 minutes, presque terminée",
+        "Environ 9,5 heures, environ 38 % réalisés",
+        "Environ 2 heures, environ 90 % réalisés",
+        "Environ 9,5 heures, environ 90 % réalisés"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Comparez l'heure de démarrage de la tâche avec la durée attendue d'un test de charge.",
+        "Regardez la tâche `indices:data/write/reindex` et ses compteurs `created` et `total`."
+      ],
+      "explanation": "La tâche `indices:data/write/reindex` a démarré il y a **9,5 heures** : `created` vaut 171 M sur un `total` de 452 M, soit **38 %**. Un test prévu pour quelques minutes durera plus de 24 heures à ce rythme."
+    },
+    {
+      "id": "s2",
+      "title": "Quelles ressources, sur quels nœuds ?",
+      "text": "Ouvrez **Indexing Pressure** et **Nodes Summary**. Comparez les quatre nœuds hot : CPU, pool de threads `write`, queue, rejets et mémoire utilisée par l'indexing pressure.",
+      "open": [
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Où se situe la saturation ?",
+      "options": [
+        "Les quatre nœuds hot, de façon uniforme",
+        "es-hot-01 et es-hot-03 : CPU vers 98-99 % et queue `write` pleine",
+        "Les nœuds warm : ils reçoivent les données après le tier hot",
+        "es-hot-02 et es-hot-04 : CPU vers 98-99 %, queue `write` pleine et nombreux rejets"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Tous les nœuds hot ne se comportent pas de la même façon.",
+        "Deux nœuds ont une queue pleine et des rejets, les deux autres sont autour de 60 % de CPU."
+      ],
+      "explanation": "**es-hot-02 et es-hot-04** (primary et replica de l'index cible) sont à 98-99 % de CPU, avec un pool `write` plein (queue de 10 000, **612 455 rejets**) et 1,5 Go en `coordinating`, soit la limite de 10 % de la heap, avec 88 310 `coordinating_rejections`. **es-hot-01 et es-hot-03** sont autour de 60 % de CPU et ne sont pas saturés."
+    },
+    {
+      "id": "s3",
+      "title": "Le CPU à 99 % est-il le vrai plafond ?",
+      "text": "Le cluster tourne sur Kubernetes. Ouvrez **Hosts Overview** et **Node Detail** pour es-hot-02 et es-hot-04, et regardez au-delà du pourcentage de CPU.",
+      "open": [
+        {
+          "dashboard": "hosts-overview",
+          "label": "Hosts Overview"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "Que disent les données CPU du conteneur ?",
+      "options": [
+        "Les pods sont bridés par le quota cgroup sur environ 41 % et 38 % des périodes : ils n'obtiennent jamais leurs 8 CPU de façon continue",
+        "Oui, 99 % de CPU est le plafond : les nœuds sont simplement sous-dimensionnés et il leur faut plus de vCPU, comme pour n'importe quelle VM",
+        "La heap est pleine et le garbage collector consomme le CPU",
+        "Seuls es-hot-01 et es-hot-03 sont bridés ; es-hot-02 et es-hot-04 obtiennent tout leur CPU"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Un conteneur peut être ralenti même quand l'hôte a du CPU libre.",
+        "Regardez les statistiques cgroup : `number_of_times_throttled` par rapport à `number_of_elapsed_periods`."
+      ],
+      "explanation": "Le CPU n'est pas le vrai plafond : le **cgroup bride es-hot-02 et es-hot-04 sur 41 % et 38 % des périodes** (`number_of_times_throttled` / `number_of_elapsed_periods`). Avec `node.processors: 8`, les pods n'obtiennent même pas leurs 8 CPU de façon continue."
+    },
+    {
+      "id": "s4",
+      "title": "Quels réglages d'index pénalisent ?",
+      "text": "Ouvrez **Index Settings Overview** et **Index Detail** pour le write index qui absorbe l'essentiel du temps d'indexation (`.ds-logs-loadtest.events-perf-…-000001`). Regardez ses réglages, ses shards et son état.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "index-detail",
+          "label": "Index Detail"
+        }
+      ],
+      "question": "Quelle combinaison décrit cet index ?",
+      "options": [
+        "`number_of_replicas: 0`, `refresh_interval: -1` et `translog.durability: async` : déjà réglé pour un chargement massif",
+        "6 primaires, mais `refresh_interval: 1s`, et il n'est pas bridé",
+        "1 primary, `refresh_interval: 1s`, `translog.durability: request`, un `default_pipeline`, et `is_throttled: true`",
+        "1 primary et des réglages par défaut, mais 4 merges en cours sont la seule anomalie"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Pensez à ce dont un chargement massif a besoin : peu de refreshs, peu de travail synchrone.",
+        "Vérifiez `refresh_interval`, `translog.durability`, `default_pipeline` et `is_throttled`."
+      ],
+      "explanation": "L'index a **1 primary** (88 Go, `write_load` ≈ 7,6) et absorbe environ **86 %** du temps d'indexation. Ses réglages sont coûteux pour un chargement massif : `refresh_interval: 1s`, `translog.durability: request` et un `default_pipeline`. Les merges prennent du retard (61 segments, 4 merges en cours, 2,5 M d'opérations non commitées dans le translog), d'où `is_throttled: true` et environ 2 h de `throttle_time`."
+    },
+    {
+      "id": "s5",
+      "title": "Cause racine",
+      "text": "Vous avez les signaux : un reindex à 38 % après 9,5 heures, deux nœuds hot saturés et bridés par leur conteneur, et un index dont les réglages ne conviennent pas à un chargement massif.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Le cluster manque globalement de ressources : il lui faut plus de nœuds hot",
+        "Le reindex a été lancé avec un `total` erroné et ne se terminera jamais",
+        "Le pipeline d'ingest est à lui seul trop coûteux et bloque tous les nœuds du cluster",
+        "Trois facteurs se cumulent : toute la charge va vers un seul shard (2 nœuds), ces nœuds sont bridés par le quota CPU du conteneur, et les réglages de l'index ne conviennent pas à un chargement massif"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Pourquoi deux nœuds hot sont-ils plutôt au repos alors que deux autres sont à genoux ?"
+      ],
+      "explanation": "L'écart entre « quelques minutes » et « 9,5 heures » ne vient pas d'un manque global de ressources : 1 primary signifie 2 nœuds, ces nœuds sont **bridés par le quota CPU du conteneur** (8 CPU), et les réglages de l'index (refresh à 1 s, translog synchrone, merges qui prennent du retard, donc *index throttling*) ne sont pas adaptés à un chargement massif."
+    },
+    {
+      "id": "s6",
+      "title": "Que feriez-vous ?",
+      "text": "Le client veut que le chargement se termine, et ne pas retrouver le même problème la prochaine fois.",
+      "question": "Quel plan d'action est le bon ? (immédiat + de fond)",
+      "options": [
+        "Ajouter deux nœuds hot et augmenter la taille de la queue d'écriture",
+        "Utiliser plusieurs primaries, `refresh_interval: -1` et `number_of_replicas: 0` pour le chargement (rétablis ensuite), et revoir les limites CPU des pods (requests = limits, ou plus de CPU)",
+        "Augmenter la heap des nœuds hot et les redémarrer un par un",
+        "Annuler le reindex et le relancer avec les mêmes réglages, en dehors des heures ouvrées"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Répartissez les écritures, allégez l'index pour le chargement, et donnez aux pods leur CPU."
+      ],
+      "explanation": "Pour le chargement : **plusieurs primaries**, `refresh_interval: -1` et `number_of_replicas: 0`, rétablis ensuite ; `translog.durability: async` si c'est acceptable, et un reindex avec `slices=auto`. De fond : revoir les limites CPU des pods (requests = limits, ou plus de CPU) et vérifier le coût du pipeline d'ingest."
+    }
+  ]
+}

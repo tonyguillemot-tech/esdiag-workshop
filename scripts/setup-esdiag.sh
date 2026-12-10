@@ -85,6 +85,7 @@ done
 # they open /s/esdiag/app/r/s/diag-NN, a Kibana short URL created here once the ids are known.
 AUTH=(-H "Authorization: Basic $ELASTICSEARCH_AUTH_BASE64")
 KB="$KIBANA_URL/s/esdiag"
+IDS='{}'
 for n in 01 02 03 04 05 06 07 08 09 10; do
   cluster="atelier-esdiag-$n"
   did=$(curl -s "${AUTH[@]}" -H 'Content-Type: application/json' "$ELASTICSEARCH_URL/*-esdiag/_search" -d "{
@@ -93,6 +94,7 @@ for n in 01 02 03 04 05 06 07 08 09 10; do
       \"should\":[{\"match_phrase\":{\"cluster.name\":\"$cluster\"}},{\"match_phrase\":{\"diagnostic.origin.name\":\"$cluster\"}}],
       \"minimum_should_match\":1}}}" | jq -r '.hits.hits[0]._source.diagnostic.id // empty')
   if [ -n "$did" ]; then
+    IDS=$(jq -c --arg n "$n" --arg id "$did" '. + {($n): $id}' <<<"$IDS")
     body=$(jq -n --arg id "$did" --arg slug "diag-$n" '{
       locatorId:"DASHBOARD_APP_LOCATOR", slug:$slug,
       params:{dashboardId:"elasticsearch-cluster-report", timeRange:{from:"now-10y",to:"now"}, preserveSavedFilters:true,
@@ -107,6 +109,10 @@ for n in 01 02 03 04 05 06 07 08 09 10; do
   fi
   curl -s -o /dev/null -w "short link diag-$n -> HTTP %{http_code}\n" -X POST "${AUTH[@]}" -H "kbn-xsrf: true" -H 'Content-Type: application/json' "$KB/api/short_url" -d "$body"
 done
+
+# ------------- RUNTIME CONFIG FOR THE GUIDE WEBSITE (read by site/server.py on each request)
+jq -n --arg k "${KIBANA_URL_UI:-$KIBANA_URL}" --argjson ids "$IDS" '{kibana_url:$k, space:"esdiag", diag_ids:$ids}' > "$HERE/site/runtime-config.json"
+chmod 644 "$HERE/site/runtime-config.json"
 
 echo "ESDiag workshop ready"
 

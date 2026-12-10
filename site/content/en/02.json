@@ -1,0 +1,167 @@
+{
+  "id": "02",
+  "title": "Ingestion backlog on a bulk load",
+  "level": "basic",
+  "cluster": "atelier-esdiag-02",
+  "context": "A load test (reloading a reference dataset) was supposed to last a few minutes. It has been running since the start of the night. The cluster runs on Kubernetes.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "How long, and how far?",
+      "text": "Open **Node Tasks Overview** and **Bulk Tasks Overview**. Look for the long-running tasks of the cluster and their status.",
+      "open": [
+        {
+          "dashboard": "node-tasks-overview",
+          "label": "Node Tasks Overview"
+        },
+        {
+          "dashboard": "bulk-tasks-overview",
+          "label": "Bulk Tasks Overview"
+        }
+      ],
+      "question": "How long has the reindex task been running, and how much of it is done?",
+      "options": [
+        "About 20 minutes, almost finished",
+        "About 9.5 hours, roughly 38% done",
+        "About 2 hours, roughly 90% done",
+        "About 9.5 hours, roughly 90% done"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Compare the start time of the task with the expected duration of a load test.",
+        "Look at the `indices:data/write/reindex` task and its `created` and `total` counters."
+      ],
+      "explanation": "The `indices:data/write/reindex` task started **9.5 hours ago**: `created` is 171 M out of a `total` of 452 M, i.e. **38%**. A test planned for a few minutes will last more than 24 hours at this pace."
+    },
+    {
+      "id": "s2",
+      "title": "Which resources, which nodes?",
+      "text": "Open **Indexing Pressure** and **Nodes Summary**. Compare the four hot nodes: CPU, `write` thread pool, queue, rejections and memory used by indexing pressure.",
+      "open": [
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Where is the saturation?",
+      "options": [
+        "All four hot nodes, evenly",
+        "es-hot-01 and es-hot-03: CPU around 98-99% and a full `write` queue",
+        "The warm nodes: they receive the data after the hot tier",
+        "es-hot-02 and es-hot-04: CPU around 98-99%, full `write` queue and many rejections"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Not all hot nodes behave the same way.",
+        "Two nodes have a full queue and rejections, the two others are around 60% CPU."
+      ],
+      "explanation": "**es-hot-02 and es-hot-04** (primary and replica of the target index) are at 98-99% CPU, with a full `write` pool (queue of 10,000, **612,455 rejections**) and 1.5 GB of `coordinating` memory, the 10%-of-heap limit, with 88,310 `coordinating_rejections`. **es-hot-01 and es-hot-03** sit around 60% CPU and are not saturated."
+    },
+    {
+      "id": "s3",
+      "title": "Is 99% CPU the real ceiling?",
+      "text": "The cluster runs on Kubernetes. Open **Hosts Overview** and **Node Detail** for es-hot-02 and es-hot-04, and look beyond the CPU percentage.",
+      "open": [
+        {
+          "dashboard": "hosts-overview",
+          "label": "Hosts Overview"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "What does the container CPU data tell you?",
+      "options": [
+        "The pods are throttled by the cgroup quota during about 41% and 38% of the periods, so they never get their 8 CPU continuously",
+        "Yes, 99% CPU is the ceiling: the nodes are simply undersized and need more vCPUs in the same way as any VM",
+        "The heap is full and the garbage collector consumes the CPU",
+        "Only es-hot-01 and es-hot-03 are throttled; es-hot-02 and es-hot-04 get all their CPU"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "A container can be slowed down even when the host has free CPU.",
+        "Look at the cgroup statistics: `number_of_times_throttled` against `number_of_elapsed_periods`."
+      ],
+      "explanation": "The CPU is not the real ceiling: the **cgroup throttles es-hot-02 and es-hot-04 for 41% and 38% of the periods** (`number_of_times_throttled` / `number_of_elapsed_periods`). With `node.processors: 8`, the pods do not even get their 8 CPU continuously."
+    },
+    {
+      "id": "s4",
+      "title": "Which index settings hurt?",
+      "text": "Open **Index Settings Overview** and **Index Detail** for the write index that takes most of the indexing time (`.ds-logs-loadtest.events-perf-…-000001`). Check its settings, its shards and its state.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "index-detail",
+          "label": "Index Detail"
+        }
+      ],
+      "question": "Which combination describes this index?",
+      "options": [
+        "`number_of_replicas: 0`, `refresh_interval: -1` and `translog.durability: async`: already tuned for bulk loading",
+        "6 primary shards, but `refresh_interval: 1s`, and it is not throttled",
+        "1 primary shard, `refresh_interval: 1s`, `translog.durability: request`, a `default_pipeline`, and `is_throttled: true`",
+        "1 primary shard and default settings, but 4 merges in progress are the only anomaly"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Think about what a bulk load needs: few refreshes, little synchronous work.",
+        "Check `refresh_interval`, `translog.durability`, `default_pipeline` and `is_throttled`."
+      ],
+      "explanation": "The index has **1 primary** (88 GB, `write_load` around 7.6) and takes about **86%** of the indexing time. Its settings are expensive for a bulk load: `refresh_interval: 1s`, `translog.durability: request` and a `default_pipeline`. Merges fall behind (61 segments, 4 merges running, 2.5 M uncommitted translog operations), hence `is_throttled: true` and about 2 h of `throttle_time`."
+    },
+    {
+      "id": "s5",
+      "title": "Root cause",
+      "text": "You have the signals: a reindex at 38% after 9.5 hours, two saturated hot nodes that are throttled by their container, and an index with settings unsuited to a bulk load.",
+      "question": "What is the root cause?",
+      "options": [
+        "The cluster lacks resources overall: it needs more hot nodes",
+        "The reindex was started with a wrong `total`, so it will never finish",
+        "The ingest pipeline alone is too expensive and blocks every node of the cluster",
+        "Three factors add up: all the load goes to one shard (2 nodes), those nodes are throttled by the container CPU quota, and the index settings are unsuited to a bulk load"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Why are two hot nodes idle-ish while two others are on their knees?"
+      ],
+      "explanation": "The gap between \"a few minutes\" and \"9.5 hours\" does not come from a global lack of resources: 1 primary means 2 nodes, those nodes are **throttled by the container CPU quota** (8 CPU), and the index settings (refresh at 1 s, synchronous translog, merges falling behind, hence index throttling) are not suited to a bulk load."
+    },
+    {
+      "id": "s6",
+      "title": "What would you do?",
+      "text": "The customer wants the load to finish, and not to meet the same problem next time.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Add two hot nodes and increase the write queue size",
+        "Use several primaries, `refresh_interval: -1` and `number_of_replicas: 0` for the load (restored afterwards), and review the pod CPU limits (requests = limits, or more CPU)",
+        "Raise the heap of the hot nodes and restart them one by one",
+        "Cancel the reindex and restart it with the same settings, outside business hours"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Spread the writes, lighten the index for the load, and give the pods their CPU."
+      ],
+      "explanation": "For the load: **several primaries**, `refresh_interval: -1` and `number_of_replicas: 0`, restored afterwards; `translog.durability: async` if acceptable, and a reindex with `slices=auto`. Long term: review the pod CPU limits (requests = limits, or more CPU) and check the cost of the ingest pipeline."
+    }
+  ]
+}

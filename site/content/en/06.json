@@ -1,0 +1,138 @@
+{
+  "id": "06",
+  "title": "JVM memory pressure disguised as a CPU problem",
+  "level": "intermediate",
+  "cluster": "atelier-esdiag-06",
+  "context": "Business teams see slow searches that sometimes fail. Nodes are above 90% CPU. The team asks: \"double the CPUs.\"",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Is search really burning the CPU?",
+      "text": "Open **Nodes Summary** and **Node Detail**. Check the CPU and load of the 5 hot/content nodes, then the hot threads of a busy node and how much each `[search]` thread weighs.",
+      "open": [
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        }
+      ],
+      "question": "What do the hot threads tell you about the CPU?",
+      "options": [
+        "The `[search]` threads take most of the CPU, so more cores would help",
+        "The `[search]` threads weigh only 6-11% each, so most of the 90%+ CPU is consumed elsewhere",
+        "The CPU is consumed by `[write]` threads indexing documents",
+        "The CPU is consumed by the master election threads"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Add up what the hot threads show and compare to the total CPU of the node.",
+        "Look at the percentage of each `[search]` thread in the hot threads."
+      ],
+      "explanation": "CPU is at **88-97% with a load around 30**, but the `[search]` threads weigh only **6 to 11% each**. The missing CPU is consumed outside the application Java threads: **by the garbage collector**."
+    },
+    {
+      "id": "s2",
+      "title": "What does the JVM say?",
+      "text": "Open **Node Detail** and look at the JVM section: heap usage, GC counts and circuit breakers. The nodes have 128 GB of RAM, but look at what the JVM actually received.",
+      "open": [
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "Which description of the JVM matches the data?",
+      "options": [
+        "Heap is low and GC is rare: the JVM is healthy",
+        "Mostly old GC with very long pauses, heap oscillating around 50%",
+        "Heap is fine but the parent circuit breaker never trips",
+        "Heap around 91% with a very high young GC rate and repeated parent circuit breaker trips"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "If the CPU is not in the search threads, who else runs inside the JVM?",
+        "Compare `collection_count` with `uptime` to get a GC frequency."
+      ],
+      "explanation": "Heap at **91%**, **170 to 230 young GC per second** (about 119 M young GC in 6 days), 1,940 old GC and **342 parent circuit breaker trips**. The heap is only **4 GB (`-Xmx4096m`)** on a 128 GB machine."
+    },
+    {
+      "id": "s3",
+      "title": "How many search threads?",
+      "text": "Open **Search Nodes Overview** and **Nodes Configuration Overview**. The machines have 32 vCPUs. Look at the size of the `search` thread pool, its queue and its rejections.",
+      "open": [
+        {
+          "dashboard": "search-nodes-overview",
+          "label": "Search Nodes Overview"
+        },
+        {
+          "dashboard": "nodes-configuration-overview",
+          "label": "Nodes Configuration Overview"
+        }
+      ],
+      "question": "How many threads does the `search` pool have on these nodes?",
+      "options": [
+        "7",
+        "32",
+        "49",
+        "16"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "The pool size is derived from the number of processors Elasticsearch believes it has.",
+        "Check the number of processors in the node configuration."
+      ],
+      "explanation": "**7 threads**. With 32 processors the default would be 49, but `node.processors: 4` gives 4 × 3/2 + 1 = 7. The queue is full (1,000) with **86,420 rejections**, and `search_coordination` has 3,118 rejections."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the three signals: search threads that are not the CPU hogs, a JVM stuck in GC, and a search pool of only a few threads.",
+      "question": "What is the root cause?",
+      "options": [
+        "The nodes really lack CPU and need more cores",
+        "A memory leak in Elasticsearch makes the heap grow without bound",
+        "The heap is undersized and the processor count capped, probably settings copied from a test environment: aggregations fill the 4 GB heap and GC burns the CPU",
+        "Too many shards per node saturate the master"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Which component consumes CPU without showing up in the search threads?"
+      ],
+      "explanation": "Aggregations fill the 4 GB heap, causing hundreds of young GC per second: **the GC consumes the CPU**. The low number of search threads adds queueing and rejections."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The customer asked to double the CPUs. What do you recommend?",
+      "question": "Which action plan is the right one?",
+      "options": [
+        "Double the vCPUs and keep the settings",
+        "Raise the heap to 64 GB (half of the RAM) and keep `node.processors: 4`",
+        "Increase the `search` queue size to absorb the rejections",
+        "Raise the heap to about 31 GB and remove `node.processors`, then review the costly aggregations (`terms` cardinality)"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Fix the two settings that are wrong before looking at hardware.",
+        "What is the heap size limit that keeps compressed oops?"
+      ],
+      "explanation": "Heap to about **31 GB**: less than 50% of the RAM and under the compressed oops threshold. Remove `node.processors`. Then review the costly aggregations (cardinality of `terms`). Adding CPU would be useless."
+    }
+  ]
+}

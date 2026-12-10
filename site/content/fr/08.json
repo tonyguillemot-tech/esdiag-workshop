@@ -1,0 +1,138 @@
+{
+  "id": "08",
+  "title": "File d'attente de force merge menaçant la disponibilité",
+  "level": "advanced",
+  "cluster": "atelier-esdiag-08",
+  "context": "Le disque des nœuds warm grimpe depuis deux semaines. Depuis quelques jours, c'est aussi le cas sur le hot. Aucune nouvelle source de données n'a été ajoutée.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Où ILM est-il bloqué ?",
+      "text": "Ouvrez **Lifecycle Overview**. Repérez les index qui n'avancent plus dans leur politique et l'étape sur laquelle ils attendent.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "Sur quelle étape ILM les index bloqués de la politique `logs-endpoint` sont-ils coincés ?",
+      "options": [
+        "`rollover` dans la phase hot",
+        "`shrink` dans la phase warm",
+        "`forcemerge` dans la phase warm",
+        "`migrate` vers le tier frozen"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Filtrez sur les index qui restent longtemps sur la même étape.",
+        "Regardez la phase warm de la politique : les actions s'exécutent l'une après l'autre, dans un ordre fixe."
+      ],
+      "explanation": "**45 index sont bloqués à l'étape `forcemerge`**, certains depuis 14 jours. Leurs shards font de 30 à 46 Go et ont 55 à 96 segments. Le health report ILM est jaune avec `stagnating_indices: 45`."
+    },
+    {
+      "id": "s2",
+      "title": "Qu'est-ce qui est en file d'attente ?",
+      "text": "Ouvrez **Nodes Summary** et **Node Tasks Overview**. Comparez les pools de threads et les tâches longues des trois nœuds warm (8 vCPU chacun) avec ceux des nœuds hot.",
+      "open": [
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        },
+        {
+          "dashboard": "node-tasks-overview",
+          "label": "Node Tasks Overview"
+        }
+      ],
+      "question": "Quel pool de threads est en file d'attente sur les nœuds warm ?",
+      "options": [
+        "`write` : l'indexation est saturée et rejette des bulks",
+        "`force_merge` : un thread par nœud et une file qui grossit",
+        "`snapshot` : les snapshots SLM s'accumulent",
+        "`search` : les dashboards interrogent trop de données warm"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Pensez à l'action qu'ILM essaie d'exécuter sur ces index.",
+        "Regardez la taille des pools : combien de threads un nœud de 8 CPU consacre-t-il à ce pool ?"
+      ],
+      "explanation": "Le pool `force_merge` a **1 thread** (8 CPU / 8) sur chaque nœud warm et des **queues de 16 + 15 + 14 = 45 opérations**, avec seulement 212 opérations terminées depuis le démarrage. Les tâches `indices:admin/forcemerge[n]` tournent depuis 5 à 9 h. Les hot threads montrent un `Lucene Merge Thread` à 97 % pendant que le thread `force_merge` attend (`IndexWriter.doWait`)."
+    },
+    {
+      "id": "s3",
+      "title": "Pourquoi le tier hot se remplit-il ?",
+      "text": "Ouvrez **Allocation Overview** et **Nodes Summary** pour comparer l'occupation disque des nœuds warm et hot, puis revenez dans **Lifecycle Overview** et regardez les index encore sur le hot avec un message ILM.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        },
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "Qu'est-ce qui explique la hausse du disque sur les nœuds hot ?",
+      "options": [
+        "L'ingestion hot a doublé : une nouvelle source de données a été ajoutée sans prévenir",
+        "Les replicas des index bloqués sont dupliqués sur les nœuds hot",
+        "Les nœuds hot gardent trop de segments car leurs propres merges échouent",
+        "Les disques warm dépassent les watermarks et les index ne peuvent pas migrer : ils restent sur le hot"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Où vont les index quand ils quittent la phase hot ?",
+        "Cherchez un message d'étape ILM qui mentionne un tier et un nombre de shards à déplacer."
+      ],
+      "explanation": "Les disques warm sont à **86,2 / 85,6 / 90,8 %** : au-dessus du low watermark, et du high watermark pour es-warm-03. **9 index restent coincés en `migrate` / `check-migration`** sur le hot avec le message *waiting for [2] shards to be moved to the [data_warm] tier*, d'où un disque hot à **81-84 %**. Si rien ne change : warm plein, puis hot qui se remplit, flood stage et ingestion bloquée d'ici 1 à 2 semaines."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez maintenant trois signaux : une étape `forcemerge` interminable, une file à un seul thread sur les warm et des disques qui dérivent vers les watermarks sur les deux tiers.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Le débit de force merge du warm (1 thread par nœud, gros shards, disques lents) est très inférieur au rythme d'arrivée de 3 index par jour : les merges s'accumulent et les anciens segments restent sur disque",
+        "Le tier warm manque simplement de disque pour la rétention, indépendamment de toute action ILM",
+        "L'action `shrink` réécrit les shards et épuise les disques warm",
+        "Le cluster a trop de shards par nœud et le master n'arrive plus à les relocaliser"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Comparez la vitesse à laquelle le warm termine un merge avec celle à laquelle les index arrivent."
+      ],
+      "explanation": "La capacité de force merge du warm est très inférieure au rythme d'arrivée (**3 index par jour**). Les merges en attente gardent les anciens segments sur disque, voire le double pendant le merge, ce qui pousse le warm puis le hot vers les watermarks."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le client a besoin d'un soulagement avant que le hot n'atteigne le flood stage, et d'un correctif durable.",
+      "question": "Quel plan d'action est le bon ? (immédiat + fond)",
+      "options": [
+        "Relever les watermarks disque et ajouter 4 nœuds hot",
+        "Augmenter la taille du pool `force_merge` à 8 threads et redémarrer les nœuds warm",
+        "Désactiver l'action `forcemerge` dans la politique et libérer de l'espace warm, puis faire le force merge en phase hot (après rollover) ou le supprimer, et ajouter de la capacité warm",
+        "Supprimer les index les plus anciens du data stream et raccourcir la phase delete"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Quel est le moyen le plus rapide de débloquer ILM sans toucher au matériel ?",
+        "Où le force merge pourrait-il tourner sur du matériel plus rapide, ou être évité ?"
+      ],
+      "explanation": "À court terme : **désactiver l'action `forcemerge`** dans la politique et libérer de l'espace warm. À long terme : **faire le force merge en phase hot** (après rollover, sur du matériel rapide) ou le supprimer si LogsDB ou les tailles de shards le permettent, ajouter de la capacité warm et surveiller `thread_pool.force_merge.queue`, qui aurait alerté deux semaines plus tôt."
+    }
+  ]
+}

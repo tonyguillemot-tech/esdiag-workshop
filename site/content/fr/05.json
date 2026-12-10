@@ -1,0 +1,139 @@
+{
+  "id": "05",
+  "title": "Saturation disque et déséquilibre des nœuds",
+  "level": "basic",
+  "cluster": "atelier-esdiag-05",
+  "context": "Alerte : le cluster est passé RED cette nuit et l'application transactionnelle ne peut plus écrire. Les tableaux de bord d'infrastructure montrent pourtant beaucoup de disque libre.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Quels nœuds sont en difficulté ?",
+      "text": "Ouvrez **Allocation Overview** et l'**Elasticsearch Cluster Report**. Comparez l'utilisation disque des six nœuds hot et des deux nœuds warm.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Elasticsearch Cluster Report"
+        }
+      ],
+      "question": "Quels nœuds dépassent les seuils (watermarks) disque ?",
+      "options": [
+        "es-hot-03 et es-hot-04",
+        "Les deux nœuds warm",
+        "es-hot-01 et es-hot-02",
+        "Les six nœuds hot, de façon égale"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Cherchez les nœuds dont l'utilisation disque se détache du reste du tier hot.",
+        "Deux nœuds hot sont bien plus remplis que les quatre autres ; ce sont les deux premiers de la liste."
+      ],
+      "explanation": "**es-hot-01 à 94,1 %** (au-dessus du high watermark à 90 %) et **es-hot-02 à 95,8 %** (au-dessus du flood stage à 95 %). Les quatre autres nœuds hot sont à **38 %**."
+    },
+    {
+      "id": "s2",
+      "title": "Pourquoi les autres ne prennent-ils pas le relais ?",
+      "text": "Les quatre autres nœuds hot ont beaucoup de place, mais rien ne s'y déplace. Ouvrez **Index Settings Overview** et examinez les index `app-transactions-*` : la taille de leurs shards et leurs réglages.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        }
+      ],
+      "question": "Quel réglage d'index garde tout ce flux sur les deux nœuds pleins ?",
+      "options": [
+        "`index.routing.allocation.include._name` listant es-hot-01 et es-hot-02",
+        "`index.number_of_replicas` à 0",
+        "`index.blocks.read_only_allow_delete` à true",
+        "`index.refresh_interval` à -1"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Quel type de réglage restreint les nœuds sur lesquels un shard a le droit d'être ?",
+        "Cherchez un réglage d'allocation sur les index legacy, avec des noms de nœuds explicites."
+      ],
+      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, hérité d'un ancien template, épingle tout le flux sur ces deux nœuds. Les index legacy `app-transactions-000002` à `000009` ont des shards de **105 à 159 Go**. Le bloc `read_only_allow_delete` que vous voyez aussi est une conséquence du flood stage, pas la cause."
+    },
+    {
+      "id": "s3",
+      "title": "Pourquoi rouge et pas seulement jaune ?",
+      "text": "Ouvrez l'**Elasticsearch Cluster Report** et **Allocation Overview**. Regardez les shards non assignés et l'index `app-transactions` le plus récent.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "elasticsearch-cluster-report",
+          "label": "Elasticsearch Cluster Report"
+        }
+      ],
+      "question": "Pourquoi le cluster est-il rouge ?",
+      "options": [
+        "Des shards réplicas manquent sur les nœuds warm",
+        "es-hot-02 a quitté le cluster et ses primaires sont perdus",
+        "Le bloc read-only sur les index rend les primaires indisponibles",
+        "Un shard primaire du write index le plus récent ne peut pas être assigné : les seuls nœuds autorisés dépassent le high watermark"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Jaune signifie qu'il manque des réplicas ; rouge, qu'il manque autre chose.",
+        "Regardez l'index le plus récent, créé par le dernier rollover."
+      ],
+      "explanation": "Le rollover a créé le nouveau write index **`app-transactions-000010`**, et le **primary de son shard 1 est non assigné** car les seuls nœuds autorisés dépassent le high watermark. Un primary manquant donne un cluster RED, avec **3 shards non assignés**. Le health report montre `disk` et `shards_availability` en rouge, avec un diagnostic qui cite le filtre `include._name`. Le bloc read-only explique les **15 544 rejets `write`**."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les trois signaux : deux nœuds au-delà des seuils, un filtre d'allocation sur les index, un primary qui ne peut pas être assigné.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Les disques de tout le tier hot sont trop petits et le cluster manque de stockage",
+        "Un filtre d'allocation statique concentre un flux volumineux sur 2 nœuds, avec des shards dont la taille n'a jamais été plafonnée",
+        "Le seuil de flood stage est trop bas et devrait être relevé",
+        "Les nœuds warm refusent les données que l'ILM tente d'y déplacer"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Quatre nœuds sont à 38 % : le problème n'est pas la capacité totale.",
+        "Qu'est-ce qui empêche le balancer de les utiliser ?"
+      ],
+      "explanation": "La politique `app-legacy` fait un rollover à `max_age: 30d` **sans `max_primary_shard_size`**, donc les shards ont grossi jusqu'à 105-159 Go, et le filtre `_name` les garde sur 2 nœuds. Les 4 autres nœuds hot ne peuvent pas soulager les deux premiers."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "L'application ne peut pas écrire en ce moment, et le prochain rollover se heurtera au même mur.",
+      "question": "Quel plan d'action est le bon ? (immédiat + fond)",
+      "options": [
+        "Relever le flood stage à 99 % et garder le filtre",
+        "Supprimer à la main le bloc `read_only_allow_delete` et ajouter du disque à es-hot-01 et es-hot-02",
+        "Retirer le filtre `_name` pour que le balancer redistribue vers les nœuds à 38 %, puis ajouter `max_primary_shard_size: 50gb` à la politique et migrer vers un data stream",
+        "Ajouter deux nœuds warm et y forcer le déplacement des index legacy"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Corrigez d'abord ce qui épingle les shards.",
+        "Pensez au filtre d'allocation et au plafond de taille des shards."
+      ],
+      "explanation": "Retirez le filtre `_name` : le balancer déplace les shards vers les nœuds à 38 % et, une fois sous le high watermark, le bloc est levé automatiquement (depuis 7.4). Sur le fond, ajoutez `max_primary_shard_size: 50gb` à la politique et migrez vers un data stream. En urgence, supprimez ou snapshotez les index les plus anciens."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Atelier ESDiag",
+  "scenarios": "Diagnostics",
+  "context": "Scénario client",
+  "open": "Ouvrir dans Kibana",
+  "check": "Valider ma réponse",
+  "hint": "Besoin d'un indice ?",
+  "next": "Étape suivante",
+  "correct": "Correct !",
+  "wrong": "Pas tout à fait. Réessayez.",
+  "pickOne": "Choisissez une réponse.",
+  "pickMany": "Choisissez toutes les réponses qui s'appliquent.",
+  "step": "Étape",
+  "done": "Diagnostic terminé",
+  "remaining": "étapes restantes",
+  "preparing": "L'environnement se prépare encore : installation d'ESDiag et traitement des bundles (quelques minutes). Les dashboards fonctionneront quand ce bandeau aura disparu.",
+  "failed": "L'installation d'ESDiag a échoué. Dans l'onglet Terminal, lancez : tail -50 /tmp/esdiag-setup.log",
+  "pinnedNote": "Les dashboards s'ouvrent sur le diagnostic de ce cluster (filtre épinglé), sur les 10 dernières années.",
+  "credentials": "Kibana s'ouvre dans un nouvel onglet du navigateur.",
+  "allDone": "Tous les diagnostics sont terminés. Bravo !",
+  "level": {
+    "basic": "Basique",
+    "intermediate": "Intermédiaire",
+    "advanced": "Avancé"
+  },
+  "explain": "Explication",
+  "start": "Commencer"
+}

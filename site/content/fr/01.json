@@ -1,0 +1,124 @@
+{
+  "id": "01",
+  "title": "Hotspot d'indexation sur un seul shard",
+  "level": "basic",
+  "cluster": "atelier-esdiag-01",
+  "context": "Le SOC se plaint : les logs pare-feu arrivent avec plusieurs minutes de retard et l'équipe d'ingestion voit des erreurs 429. « Le cluster a 6 nœuds hot, ça devrait suffire. »",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Qui travaille vraiment ?",
+      "text": "Ouvrez le dashboard **Indexing Hotspots - Nodes**. Il compare le temps d'indexation et le CPU de chaque nœud. Regardez les six nœuds hot.",
+      "open": [
+        {
+          "dashboard": "f1821606-4f08-4848-986a-e7b68bb94328",
+          "label": "Indexing Hotspots - Nodes"
+        }
+      ],
+      "question": "Quels nœuds hot portent presque tout le temps d'indexation du cluster ?",
+      "options": [
+        "es-hot-01 et es-hot-02",
+        "es-hot-03 et es-hot-05",
+        "Les six nœuds hot de façon égale",
+        "es-hot-04 et es-hot-06"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Cherchez les nœuds dont le CPU est très au-dessus des autres.",
+        "Deux nœuds sont proches de la saturation, les quatre autres sont presque au repos."
+      ],
+      "explanation": "**es-hot-03 (CPU 97 %) et es-hot-05 (CPU 88 %)** portent environ 96 % du temps d'indexation. Les quatre autres nœuds hot sont entre 20 et 27 % de CPU."
+    },
+    {
+      "id": "s2",
+      "title": "Quel index, quel shard ?",
+      "text": "Ouvrez **Shard Indexing Hotspots**. Il classe les shards par charge d'écriture. Repérez l'index en tête et regardez ses réglages.",
+      "open": [
+        {
+          "dashboard": "shard-indexing-hotspots",
+          "label": "Shard Indexing Hotspots"
+        }
+      ],
+      "question": "Le write index du data stream `logs-panw.panos-prod` concentre la charge. Combien de shards primaires a-t-il ?",
+      "options": [
+        "1",
+        "3",
+        "6",
+        "12"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Comparez le nombre de shards avec le nombre de nœuds hot.",
+        "Regardez le number_of_shards de l'index qui a le write_load le plus élevé."
+      ],
+      "explanation": "`number_of_shards: 1` et un `write_load` autour de 8 : huit threads d'indexation en continu pour un seul shard. Les générations précédentes du data stream sont aussi mono-shard et posées sur la même paire de nœuds."
+    },
+    {
+      "id": "s3",
+      "title": "À quoi ressemble la pression ?",
+      "text": "Ouvrez **Indexing Pressure**, puis comparez **es-hot-03** à un nœud hot sain comme es-hot-01 : pool d'écriture, file d'attente et rejets.",
+      "open": [
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure"
+        }
+      ],
+      "question": "Que constatez-vous sur es-hot-03 ?",
+      "options": [
+        "Le pool write est saturé (tous les threads actifs), la file est longue et il y a des milliers de rejets",
+        "La heap est pleine et les GC s'enchaînent",
+        "Le disque est presque plein et le nœud est en lecture seule",
+        "Rien d'anormal : les clients réessaient trop agressivement"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Les erreurs 429 sont des rejets : quel pool de threads les produit à l'indexation ?"
+      ],
+      "explanation": "Sur es-hot-03, le pool `write` est à 16/16 threads actifs, la file contient 2 310 opérations, il y a **48 212 rejets** et 3 904 `primary_rejections` dans l'indexing pressure. Les tâches montrent des `bulk[s][p]` qui durent jusqu'à 38 s."
+    },
+    {
+      "id": "s4",
+      "title": "Cause racine",
+      "text": "Vous avez les trois signaux : deux nœuds chargés, un write index mono-shard, un pool d'écriture saturé.",
+      "question": "Quelle est la cause racine ?",
+      "options": [
+        "Les nœuds hot manquent de CPU : il suffit d'ajouter des vCPU par nœud",
+        "Le template du data stream impose un seul primary : toute l'écriture passe par 2 nœuds, quel que soit le nombre de nœuds hot",
+        "Les requêtes bulk sont trop grosses et le pipeline d'ingestion est trop coûteux",
+        "ILM fait trop rarement le rollover : l'index d'écriture devient trop gros"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Pourquoi ajouter des nœuds ne changerait-il rien ?"
+      ],
+      "explanation": "Un data stream à fort volume (~240 Go/jour, ~500 M docs/jour) dont le template impose **un seul primary**. Toute l'écriture passe par 2 nœuds (primary + replica) : ajouter des nœuds hot ne servirait à rien."
+    },
+    {
+      "id": "s5",
+      "title": "Que feriez-vous ?",
+      "text": "Le client a besoin d'un soulagement immédiat et d'une solution durable.",
+      "question": "Quel plan d'action est le bon ? (immédiat + de fond)",
+      "options": [
+        "Ajouter 4 nœuds hot, puis augmenter la taille de la file d'écriture",
+        "Passer `number_of_shards` à 6 dans le template et faire un rollover manuel, puis vérifier la répartition du write load",
+        "Passer `refresh_interval` à 60 s et supprimer les replicas définitivement",
+        "Redémarrer es-hot-03 et es-hot-05 et déplacer l'index d'écriture sur le warm"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "Quel réglage répartit l'écriture sur tous les nœuds hot, et comment l'appliquer sans attendre ?"
+      ],
+      "explanation": "Passer `number_of_shards` à 6 (un par nœud hot, ou un multiple) dans le template, puis faire un **rollover manuel** pour l'appliquer tout de suite. À terme, vérifier l'équilibre du write load (desired balance) et éventuellement plafonner `total_shards_per_node` pour ce data stream."
+    }
+  ]
+}

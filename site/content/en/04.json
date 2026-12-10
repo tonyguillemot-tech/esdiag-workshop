@@ -1,0 +1,136 @@
+{
+  "id": "04",
+  "title": "Empty shards skewing the balance",
+  "level": "basic",
+  "cluster": "atelier-esdiag-04",
+  "context": "Two hot nodes are almost full and very busy, the two others do almost nothing. Yet \"the cluster is balanced: every node has the same number of shards\". The shard-per-node limit has already been raised once.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "How many shards?",
+      "text": "Open **Shards Size Overview** and **Indices Overview**. Count the shards of the cluster and look at their size.",
+      "open": [
+        {
+          "dashboard": "shards-size-overview",
+          "label": "Shards Size Overview"
+        },
+        {
+          "dashboard": "indices-overview",
+          "label": "Indices Overview"
+        }
+      ],
+      "question": "How many shards does the cluster have, and how many are empty?",
+      "options": [
+        "About 1,500 shards, 120 of them empty",
+        "2,792 shards, 410 of them empty (about 15%)",
+        "2,792 shards, 2,378 of them empty (85%)",
+        "487 shards, none empty"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Compare the number of shards with the number of indices and with the size of each shard.",
+        "Filter the shards that hold 0 documents or a few bytes."
+      ],
+      "explanation": "The cluster has **2,792 shards, of which 2,378 are empty (85%)**, spread over **487 indices**. The `cluster.max_shards_per_node` limit was raised to 1,500."
+    },
+    {
+      "id": "s2",
+      "title": "Balanced or not?",
+      "text": "Open **Allocation Overview** and **Nodes Summary**. Compare the four hot nodes: number of shards, disk usage and CPU.",
+      "open": [
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "How are shards, disk and CPU distributed across the hot nodes?",
+      "options": [
+        "Shard counts are equal (688 / 687) but the disk is not: 76% and CPU around 70% on es-hot-01 and es-hot-02, 4% and 12-14% on es-hot-03 and es-hot-04",
+        "es-hot-01 and es-hot-02 hold many more shards than the two others",
+        "Shard counts, disk and CPU are all similar: the problem is elsewhere",
+        "Disk is balanced at about 40% everywhere, only the CPU differs"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "The customer's statement is true, but only for one metric.",
+        "Compare the shard count with the disk percentage for each hot node."
+      ],
+      "explanation": "The shard count looks perfectly balanced (**688 on es-hot-01/02, 687 on es-hot-03/04**) but the disk is not at all: **76%** on es-hot-01/02 (CPU about 70%) against **4%** on es-hot-03/04 (CPU 12-14%). The empty shards are about 550 per node on es-hot-01/02 and about 640 on es-hot-03/04."
+    },
+    {
+      "id": "s3",
+      "title": "Where do these indices come from?",
+      "text": "Open **Index Settings Overview** and **Datastream Operations Overview**. Look at the names and the dates of the indices, and at the tasks waiting in the cluster.",
+      "open": [
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview"
+        },
+        {
+          "dashboard": "datastream-operations-overview",
+          "label": "Datastream Operations Overview"
+        }
+      ],
+      "question": "What explains the thousands of empty shards?",
+      "options": [
+        "Rollover of one data stream per tenant, run by ILM every day",
+        "A snapshot restore that recreated the old indices without their data",
+        "Clients creating an index on first write, and then stopping writing",
+        "A script pre-creating the daily `saas-audit-<tenant>-YYYY.MM.dd` indices for all 45 tenants, including future days, while only 9 tenants write"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "Look at the dates in the index names: are they all in the past?"
+      ],
+      "explanation": "The `saas-audit-<tenant>-YYYY.MM.dd` indices have **3 primaries + 1 replica**, one per tenant and per day, for **45 tenants**. Only 9 tenants write, and two of them (t101, t104) produce shards of about 60 GB. The key clue: some indices are **dated in future days (D+1 to D+3)** and the pending tasks contain `create-index […-2026.12.07]`: a script pre-creates the indices for every tenant."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the signals: 85% of empty shards, perfectly equal shard counts but a very unequal disk, and indices created in advance for every tenant.",
+      "question": "Why does the balancer change nothing?",
+      "options": [
+        "The balancer is disabled or broken and needs a manual reroute",
+        "Pre-provisioned daily indices create thousands of empty shards that use allocation slots: the balancer sees 688 shards everywhere and considers the cluster balanced, while the big active shards stay on es-hot-01/02",
+        "Raising `max_shards_per_node` to 1,500 prevents the balancer from moving shards",
+        "An allocation filter pins the large indices to es-hot-01 and es-hot-02"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "What does the balancer count to decide that nodes are balanced?"
+      ],
+      "explanation": "Pre-provisioning daily indices multiplied by the number of inactive tenants generates thousands of empty shards. They use allocation slots, so the balancer sees the same shard count everywhere. The large active shards stay concentrated on es-hot-01/02, and raising `max_shards_per_node` **masked the symptom**."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The customer needs the two loaded hot nodes to breathe, and the problem not to come back.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Raise `max_shards_per_node` again and add two hot nodes",
+        "Force merge all the indices, then shrink them to 1 primary",
+        "Delete the empty indices and lower `max_shards_per_node`; stop the pre-provisioning and move to data streams (one per active tenant) with `min_docs` and ILM, with 1 primary for small tenants",
+        "Manually reroute the large shards to es-hot-03 and es-hot-04 each week"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Remove the cause of the empty shards: an index should only exist if it receives data."
+      ],
+      "explanation": "Remove the pre-provisioning and use **data streams**, possibly one per active tenant, with `min_docs` and ILM, so that an index is only created if it receives data. Use **1 primary** for small tenants. Delete the empty indices and bring `max_shards_per_node` back down."
+    }
+  ]
+}

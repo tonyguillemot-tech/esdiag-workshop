@@ -1,0 +1,134 @@
+{
+  "id": "10",
+  "title": "Orphan snapshots after an ILM policy change",
+  "level": "advanced",
+  "cluster": "atelier-esdiag-10",
+  "context": "After a recent fix of the archive ILM policy, an operator launched a \"cleanup\" of the repository. Since then mappings take minutes to apply, ILM no longer progresses and the daily snapshot fails.",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "What is the master doing?",
+      "text": "Open **Node Tasks Overview** and **Nodes Summary**. Look at the long-running tasks, the pending cluster tasks and the load of the three dedicated masters (4 vCPU, 8 GB heap each).",
+      "open": [
+        {
+          "dashboard": "node-tasks-overview",
+          "label": "Node Tasks Overview"
+        },
+        {
+          "dashboard": "nodes-summary",
+          "label": "Nodes Summary"
+        }
+      ],
+      "question": "What is keeping the master busy?",
+      "options": [
+        "A single, very large `cluster:admin/snapshot/delete` call, with pending tasks waiting up to 26 minutes",
+        "Frequent cluster state updates caused by index creations at every rollover",
+        "A snapshot restore of the `s3-archive` repository",
+        "A master election loop between the three masters"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Look at the oldest task running on the elected master.",
+        "Check the pending tasks: what are they waiting behind?"
+      ],
+      "explanation": "A **`cluster:admin/snapshot/delete` task has been running for 2 h 40**, launched in a single call on about 1,434 snapshots. There are **189 pending tasks**, up to **26 minutes** of waiting (`delete snapshot ...`, `update snapshot state`, `ilm-execute-cluster-state-steps`). es-master-02 is at 94% CPU and 89% heap; the `snapshot_meta` pool is at 12/12 with **3,412 queued** and `management` has 214 queued."
+    },
+    {
+      "id": "s2",
+      "title": "Which snapshots no longer match anything?",
+      "text": "Open **Discover** in Kibana (ES|QL mode) and run: `FROM logs-snapshot-esdiag* | WHERE diagnostic.id == \"<ID>\" AND snapshot.name LIKE \"*-logs-archive-*\" | STATS snapshots = COUNT(*) BY snapshot.date | SORT snapshot.date` (take `<ID>` from **Diagnostic List**; adapt if a field name differs on your instance). Compare the dates with the retention of the policy, and with the indices still present in **Indices Overview** (`.ds-...` and `partial-...`).",
+      "open": [
+        {
+          "dashboard": "indices-overview",
+          "label": "Indices Overview"
+        },
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "How many ILM snapshots of the `s3-archive` repository correspond to no index anymore?",
+      "options": [
+        "About 190, roughly the number of pending tasks",
+        "About 6, the indices stuck in the `delete` phase",
+        "About 1,430, out of about 1,740 ILM snapshots",
+        "All of them, since the repository was never cleaned"
+      ],
+      "correct": [
+        2
+      ],
+      "hints": [
+        "Count the snapshots, then count the indices that could correspond to them.",
+        "Look at the date range: which snapshots are far older than the policy retention?"
+      ],
+      "explanation": "There are **1,740 ILM snapshots in `s3-archive`, of which 1,434 are orphans**: their index exists neither as `.ds-...` nor as `partial-...`. These snapshots date from **July 2024 to July 2026**, far beyond the 180-day retention."
+    },
+    {
+      "id": "s3",
+      "title": "Why do they exist?",
+      "text": "Back in **Lifecycle Overview**, look at the indices currently in the `delete` phase of the `logs-archive` policy and inspect their `phase_execution`: version of the policy and content of the `delete` action.",
+      "open": [
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
+        }
+      ],
+      "question": "What trace of the old policy do you find?",
+      "options": [
+        "Indices in `delete` waiting on `wait_for_snapshot` with `delete_searchable_snapshot: true`, from version 9 of the policy",
+        "6 indices in `delete` whose `phase_execution` is version 5, with `delete_searchable_snapshot: false` and `wait_for_snapshot`",
+        "No trace: the policy has always been at version 9 and has never changed",
+        "Indices in the `frozen` phase mounted twice from two different repositories"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "ILM caches the definition of a phase when an index enters it.",
+        "Compare the version number in `phase_execution` with the current version of the policy."
+      ],
+      "explanation": "**6 indices in the `delete` phase have a `phase_execution` at version 5**, with `delete: {delete_searchable_snapshot: false}` and `wait_for_snapshot`. ILM caches the phase definition when the index enters it: this is the old behaviour that left the snapshots behind. The policy `logs-archive` is now at **version 9**, modified **3 days ago**."
+    },
+    {
+      "id": "s4",
+      "title": "Root cause",
+      "text": "You have the orphans, their origin and the effect of the purge on the master.",
+      "question": "What is the root cause?",
+      "options": [
+        "The `s3-archive` repository is corrupted and the master cannot read its metadata",
+        "The current version of the policy (v9) does not delete searchable snapshots, so orphans keep accumulating",
+        "The masters are undersized, which alone explains the saturation, whatever the operation run",
+        "Earlier policy versions deleted indices without their searchable snapshots (orphans), then the history was cleaned in one single massive deletion that monopolises the master and blocks ILM, SLM and mapping updates"
+      ],
+      "correct": [
+        3
+      ],
+      "hints": [
+        "There are two successive causes, one in the past and one in the last few hours."
+      ],
+      "explanation": "1. Previous versions of the policy deleted the indices **without** their searchable snapshots, leaving about 1,400 orphans (storage cost). 2. The policy was then fixed, but the history was cleaned up in **a single massive deletion**, which monopolises the master (repository metadata, cluster state). Side effects: 6 stagnating ILM indices (health yellow), SLM `daily-archive` failing with *cannot snapshot while a snapshot deletion is in-progress*, SLM retention timing out 11 times and delayed `put-mapping` operations."
+    },
+    {
+      "id": "s5",
+      "title": "What would you do?",
+      "text": "The cleanup must finish without hurting production, and it must not happen again.",
+      "question": "Which action plan is the right one? (immediate + long-term)",
+      "options": [
+        "Cancel nothing and wait, then raise `snapshot_meta` pool size on all nodes",
+        "Delete the orphans in batches (a few dozen per call, off-peak) while watching `pending_tasks` and `snapshot_meta`, then run `POST _snapshot/s3-archive/_cleanup` and audit orphans after any `delete_searchable_snapshot` change",
+        "Delete the `s3-archive` repository and register it again to start from a clean state",
+        "Revert the policy to version 5 so that ILM stops deleting indices while the purge runs"
+      ],
+      "correct": [
+        1
+      ],
+      "hints": [
+        "How can you spread the load of a purge over time?",
+        "What should be checked and documented whenever `delete_searchable_snapshot` changes?"
+      ],
+      "explanation": "Delete the orphans **in batches** (a few dozen per call, outside peak hours) while watching `pending_tasks` and `snapshot_meta`. After the purge, run `POST _snapshot/s3-archive/_cleanup`. Long term: use better-sized dedicated masters, document every change of `delete_searchable_snapshot` and audit orphans (ILM snapshots with no matching `partial-*` index)."
+    }
+  ]
+}
