@@ -123,7 +123,7 @@
         "Think about what a bulk load needs: few refreshes, little synchronous work.",
         "Check `refresh_interval`, `translog.durability`, `default_pipeline` and `is_throttled`."
       ],
-      "explanation": "The index has **1 primary** (88 GB, `write_load` around 7.6) and takes about **86%** of the indexing time. Its settings are expensive for a bulk load: `refresh_interval: 1s`, `translog.durability: request` and a `default_pipeline`. Merges fall behind (61 segments, 4 merges running, 2.5 M uncommitted translog operations), hence `is_throttled: true` and about 2 h of `throttle_time`."
+      "explanation": "The index has **1 primary** (88 GB) and takes about **86%** of the indexing time. Its settings are expensive for a bulk load: `refresh_interval: 1s`, `translog.durability: request` and a `default_pipeline`. Merges fall behind (61 segments, 4 merges running, 2.5 M uncommitted translog operations), hence `is_throttled: true` and about 2 h of `throttle_time`."
     },
     {
       "id": "s5",

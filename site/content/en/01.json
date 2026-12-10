@@ -89,7 +89,7 @@
     {
       "id": "s4",
       "title": "Which index, which shard?",
-      "text": "Open **Shard Indexing Hotspots**. It ranks shards by write load. Find the index at the top, and check its settings.",
+      "text": "Open **Shard Indexing Hotspots**. It ranks indices by **indexing time per shard** (*Primary indexing time per shard*) and shows how many primary shards each one has. Find the index at the top, `logs-panw.panos-prod`.",
       "open": [
         {
           "dashboard": "shard-indexing-hotspots",
@@ -107,10 +107,10 @@
         0
       ],
       "hints": [
-        "Compare the number of shards with the number of hot nodes.",
-        "Look at the number_of_shards of the index with the highest write_load."
+        "Compare the number of primary shards of the index at the top with the number of hot nodes.",
+        "The index with the highest indexing time per shard has very few primary shards."
       ],
-      "explanation": "`number_of_shards: 1` and a `write_load` around 8: eight indexing threads running continuously for a single shard. Previous generations of the data stream are also single-shard and sit on the same pair of nodes."
+      "explanation": "`number_of_shards: 1`: all the indexing of this index goes through a single primary shard (plus its replica), hence through only two nodes, whatever the number of hot nodes. Previous generations of the data stream are also single-shard and sit on the same pair of nodes."
     },
     {
       "id": "s5",

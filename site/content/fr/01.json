@@ -89,7 +89,7 @@
     {
       "id": "s4",
       "title": "Quel index, quel shard ?",
-      "text": "Ouvrez **Shard Indexing Hotspots**. Il classe les shards par charge d'écriture. Repérez l'index en tête et regardez ses réglages.",
+      "text": "Ouvrez **Shard Indexing Hotspots**. Il classe les index par **temps d'indexation par shard** (*Primary indexing time per shard*) et indique leur nombre de primary shards. Repérez l'index en tête, `logs-panw.panos-prod`.",
       "open": [
         {
           "dashboard": "shard-indexing-hotspots",
@@ -107,10 +107,10 @@
         0
       ],
       "hints": [
-        "Comparez le nombre de shards avec le nombre de nœuds hot.",
-        "Regardez le number_of_shards de l'index qui a le write_load le plus élevé."
+        "Comparez le nombre de primary shards de l'index en tête au nombre de nœuds hot.",
+        "L'index qui a le plus grand temps d'indexation par shard a très peu de primary shards."
       ],
-      "explanation": "`number_of_shards: 1` et un `write_load` autour de 8 : huit threads d'indexation en continu pour un seul shard. Les générations précédentes du data stream sont aussi mono-shard et posées sur la même paire de nœuds."
+      "explanation": "`number_of_shards: 1` : toute l'indexation de cet index passe par un seul primary shard (et son replica), donc par seulement deux nœuds, quel que soit le nombre de nœuds hot. Les générations précédentes du data stream sont aussi mono-shard et posées sur la même paire de nœuds."
     },
     {
       "id": "s5",

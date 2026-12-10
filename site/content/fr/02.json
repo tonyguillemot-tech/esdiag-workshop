@@ -123,7 +123,7 @@
         "Pensez à ce dont un chargement massif a besoin : peu de refreshs, peu de travail synchrone.",
         "Vérifiez `refresh_interval`, `translog.durability`, `default_pipeline` et `is_throttled`."
       ],
-      "explanation": "L'index a **1 primary** (88 Go, `write_load` ≈ 7,6) et absorbe environ **86 %** du temps d'indexation. Ses réglages sont coûteux pour un chargement massif : `refresh_interval: 1s`, `translog.durability: request` et un `default_pipeline`. Les merges prennent du retard (61 segments, 4 merges en cours, 2,5 M d'opérations non commitées dans le translog), d'où `is_throttled: true` et environ 2 h de `throttle_time`."
+      "explanation": "L'index a **1 primary** (88 Go) et absorbe environ **86 %** du temps d'indexation. Ses réglages sont coûteux pour un chargement massif : `refresh_interval: 1s`, `translog.durability: request` et un `default_pipeline`. Les merges prennent du retard (61 segments, 4 merges en cours, 2,5 M d'opérations non commitées dans le translog), d'où `is_throttled: true` et environ 2 h de `throttle_time`."
     },
     {
       "id": "s5",
