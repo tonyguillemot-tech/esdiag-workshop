@@ -59,6 +59,35 @@
     },
     {
       "id": "s3",
+      "title": "À quoi ressemble la pression ?",
+      "text": "Sur la même page **Ingest Nodes**, descendez jusqu'à **Write Thread Pool**. Comparez **es-hot-03** et **es-hot-05** à un nœud hot sain comme es-hot-01 : threads actifs, file d'attente et rejets.",
+      "open": [
+        {
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
+        },
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure (optionnel)"
+        }
+      ],
+      "question": "Que constatez-vous sur es-hot-03 ?",
+      "options": [
+        "Le pool write est saturé (tous les threads actifs), la file est longue et il y a des milliers de rejets",
+        "La heap est pleine et les GC s'enchaînent",
+        "Le disque est presque plein et le nœud est en lecture seule",
+        "Rien d'anormal : les clients réessaient trop agressivement"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "Les erreurs 429 sont des rejets : quel pool de threads les produit à l'indexation ?"
+      ],
+      "explanation": "Sur es-hot-03, le pool `write` est à 16/16 threads actifs, la file contient 2 310 opérations et il y a **48 212 rejets** ; es-hot-05 a une file de 780 et 2 104 rejets. Les quatre autres nœuds hot n'ont ni file ni rejet. Ces rejets sont les erreurs 429 vues par les clients. Le dashboard *Indexing Pressure* le confirme (3 904 `primary_rejections` sur es-hot-03)."
+    },
+    {
+      "id": "s4",
       "title": "Quel index, quel shard ?",
       "text": "Ouvrez **Shard Indexing Hotspots**. Il classe les shards par charge d'écriture. Repérez l'index en tête et regardez ses réglages.",
       "open": [
@@ -82,31 +111,6 @@
         "Regardez le number_of_shards de l'index qui a le write_load le plus élevé."
       ],
       "explanation": "`number_of_shards: 1` et un `write_load` autour de 8 : huit threads d'indexation en continu pour un seul shard. Les générations précédentes du data stream sont aussi mono-shard et posées sur la même paire de nœuds."
-    },
-    {
-      "id": "s4",
-      "title": "À quoi ressemble la pression ?",
-      "text": "Ouvrez **Indexing Pressure**, puis comparez **es-hot-03** à un nœud hot sain comme es-hot-01 : pool d'écriture, file d'attente et rejets.",
-      "open": [
-        {
-          "dashboard": "indexing-pressure",
-          "label": "Indexing Pressure"
-        }
-      ],
-      "question": "Que constatez-vous sur es-hot-03 ?",
-      "options": [
-        "Le pool write est saturé (tous les threads actifs), la file est longue et il y a des milliers de rejets",
-        "La heap est pleine et les GC s'enchaînent",
-        "Le disque est presque plein et le nœud est en lecture seule",
-        "Rien d'anormal : les clients réessaient trop agressivement"
-      ],
-      "correct": [
-        0
-      ],
-      "hints": [
-        "Les erreurs 429 sont des rejets : quel pool de threads les produit à l'indexation ?"
-      ],
-      "explanation": "Sur es-hot-03, le pool `write` est à 16/16 threads actifs, la file contient 2 310 opérations, il y a **48 212 rejets** et 3 904 `primary_rejections` dans l'indexing pressure. Les tâches montrent des `bulk[s][p]` qui durent jusqu'à 38 s."
     },
     {
       "id": "s5",

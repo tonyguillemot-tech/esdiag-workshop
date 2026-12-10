@@ -59,6 +59,35 @@
     },
     {
       "id": "s3",
+      "title": "What does the pressure look like?",
+      "text": "On the same **Ingest Nodes** page, scroll down to **Write Thread Pool**. Compare **es-hot-03** and **es-hot-05** with a healthy hot node such as es-hot-01: active threads, queue and rejected.",
+      "open": [
+        {
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
+        },
+        {
+          "dashboard": "indexing-pressure",
+          "label": "Indexing Pressure (optional)"
+        }
+      ],
+      "question": "What do you observe on es-hot-03?",
+      "options": [
+        "The write thread pool is saturated (all threads active), the queue is long and there are thousands of rejections",
+        "Heap is full and nodes are garbage collecting continuously",
+        "Disk is almost full and the node is read-only",
+        "Nothing unusual: the clients retry too aggressively"
+      ],
+      "correct": [
+        0
+      ],
+      "hints": [
+        "429 errors are rejections: which thread pool produces them on indexing?"
+      ],
+      "explanation": "On es-hot-03 the `write` pool is at 16/16 active threads, the queue holds 2,310 operations and there are **48,212 rejections**; es-hot-05 has a queue of 780 and 2,104 rejections. The four other hot nodes have no queue and no rejection. These rejections are the 429 errors seen by the clients. The *Indexing Pressure* dashboard confirms it (3,904 `primary_rejections` on es-hot-03)."
+    },
+    {
+      "id": "s4",
       "title": "Which index, which shard?",
       "text": "Open **Shard Indexing Hotspots**. It ranks shards by write load. Find the index at the top, and check its settings.",
       "open": [
@@ -82,31 +111,6 @@
         "Look at the number_of_shards of the index with the highest write_load."
       ],
       "explanation": "`number_of_shards: 1` and a `write_load` around 8: eight indexing threads running continuously for a single shard. Previous generations of the data stream are also single-shard and sit on the same pair of nodes."
-    },
-    {
-      "id": "s4",
-      "title": "What does the pressure look like?",
-      "text": "Open **Indexing Pressure**, then compare **es-hot-03** with a healthy hot node such as es-hot-01: write thread pool, queue and rejections.",
-      "open": [
-        {
-          "dashboard": "indexing-pressure",
-          "label": "Indexing Pressure"
-        }
-      ],
-      "question": "What do you observe on es-hot-03?",
-      "options": [
-        "The write thread pool is saturated (all threads active), the queue is long and there are thousands of rejections",
-        "Heap is full and nodes are garbage collecting continuously",
-        "Disk is almost full and the node is read-only",
-        "Nothing unusual: the clients retry too aggressively"
-      ],
-      "correct": [
-        0
-      ],
-      "hints": [
-        "429 errors are rejections: which thread pool produces them on indexing?"
-      ],
-      "explanation": "On es-hot-03 the `write` pool is at 16/16 active threads, the queue holds 2,310 operations, there are **48,212 rejections** and 3,904 `primary_rejections` in indexing pressure. Tasks show `bulk[s][p]` lasting up to 38 s."
     },
     {
       "id": "s5",
