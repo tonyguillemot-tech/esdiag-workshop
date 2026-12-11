@@ -8,11 +8,12 @@
     {
       "id": "s1",
       "title": "À quelle fréquence a lieu le rollover ?",
-      "text": "Ouvrez **Data Stream Detail** (le data stream `logs-kubernetes.container_logs-prod` est déjà sélectionné). Regardez le graphique **Write phase duration by backing index** : chaque barre est le temps pendant lequel un backing index a reçu des écritures avant le rollover suivant.",
+      "text": "Ouvrez **Data Stream Detail** (le bouton l'ouvre filtré sur le data stream `logs-kubernetes.container_logs-prod`). Regardez le graphique **Write phase duration by backing index** : chaque barre est le temps pendant lequel un backing index a reçu des écritures avant le rollover suivant.",
       "open": [
         {
           "dashboard": "data-stream-detail",
-          "label": "Data Stream Detail"
+          "label": "Data Stream Detail",
+          "query": "index.data_stream.name:\"logs-kubernetes.container_logs-prod\""
         }
       ],
       "question": "À quelle fréquence ce data stream fait-il un rollover ?",
@@ -39,7 +40,7 @@
         {
           "dashboard": "data-stream-detail",
           "label": "Data Stream Detail",
-          "query": "index.ilm.phase:hot"
+          "query": "index.data_stream.name:\"logs-kubernetes.container_logs-prod\" and index.ilm.phase:hot"
         },
         {
           "discover": true,
