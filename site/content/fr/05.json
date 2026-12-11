@@ -38,11 +38,11 @@
     {
       "id": "s2",
       "title": "Pourquoi les autres ne prennent-ils pas le relais ?",
-      "text": "Les quatre autres nœuds hot ont beaucoup de place, mais rien ne s'y déplace. Ouvrez **Index Settings Overview** et examinez les index `app-transactions-*` : la taille de leurs shards et leurs réglages.",
+      "text": "Les quatre autres nœuds hot ont de la place, mais rien ne migre vers eux. Les dashboards n'affichent pas les paramètres d'allocation d'un index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous liste les paramètres de routage et de blocage des index `app-transactions-*`. **Allocation Overview** montre où se trouvent leurs shards.",
       "open": [
         {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         },
         {
           "dashboard": "allocation-overview",
@@ -60,10 +60,11 @@
         0
       ],
       "hints": [
-        "Quel type de réglage restreint les nœuds sur lesquels un shard a le droit d'être ?",
-        "Cherchez un réglage d'allocation sur les index legacy, avec des noms de nœuds explicites."
+        "Regardez la colonne `index.routing.allocation.*` du résultat : elle restreint les nœuds autorisés à héberger les shards.",
+        "Le bloc `read_only_allow_delete` est posé par Elasticsearch quand un nœud dépasse le flood stage : c'est une conséquence, pas ce qui épingle les shards."
       ],
-      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, hérité d'un ancien template, épingle tout le flux sur ces deux nœuds. Les index legacy `app-transactions-000002` à `000009` ont des shards de **105 à 159 Go**. Le bloc `read_only_allow_delete` que vous voyez aussi est une conséquence du flood stage, pas la cause."
+      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, hérité d'un ancien template, épingle tout le flux sur ces deux nœuds. Les index legacy `app-transactions-000002` à `000009` ont des shards de **105 à 159 Go**. Le bloc `read_only_allow_delete` que vous voyez aussi est une conséquence du flood stage, pas la cause.",
+      "query": "FROM settings-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.name LIKE \"app-transactions-*\"\n| SORT index.name\n| KEEP index.name, index.routing.*, index.blocks.*\n| LIMIT 20"
     },
     {
       "id": "s3",

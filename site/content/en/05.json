@@ -38,11 +38,11 @@
     {
       "id": "s2",
       "title": "Why don't the others help?",
-      "text": "The four other hot nodes have plenty of room, but nothing moves to them. Open **Index Settings Overview** and inspect the `app-transactions-*` indices: their shard sizes and their settings.",
+      "text": "The four other hot nodes have plenty of room, but nothing moves to them. The dashboards do not display the allocation settings of an index. Click **Discover (ES|QL)**: the query below lists the routing and block settings of the `app-transactions-*` indices. **Allocation Overview** shows where their shards sit.",
       "open": [
         {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         },
         {
           "dashboard": "allocation-overview",
@@ -60,10 +60,11 @@
         0
       ],
       "hints": [
-        "Which kind of setting restricts the nodes a shard is allowed to live on?",
-        "Look for an allocation setting on the legacy indices, with explicit node names."
+        "Look at the `index.routing.allocation.*` column in the query result: it restricts the nodes allowed to host the shards.",
+        "The `read_only_allow_delete` block is applied by Elasticsearch once a node passes the flood stage: it is a consequence, not what pins the shards."
       ],
-      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, inherited from an old template, pins the whole flow on those two nodes. The legacy indices `app-transactions-000002` to `000009` have shards of **105 to 159 GB**. The `read_only_allow_delete` block you may also see is a consequence of the flood stage, not the cause."
+      "explanation": "`index.routing.allocation.include._name: es-hot-01,es-hot-02`, inherited from an old template, pins the whole flow on those two nodes. The legacy indices `app-transactions-000002` to `000009` have shards of **105 to 159 GB**. The `read_only_allow_delete` block you may also see is a consequence of the flood stage, not the cause.",
+      "query": "FROM settings-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.name LIKE \"app-transactions-*\"\n| SORT index.name\n| KEEP index.name, index.routing.*, index.blocks.*\n| LIMIT 20"
     },
     {
       "id": "s3",
