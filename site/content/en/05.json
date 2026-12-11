@@ -37,6 +37,32 @@
     },
     {
       "id": "s2",
+      "correct": [
+        2
+      ],
+      "open": [
+        {
+          "dashboard": "shards-size-overview",
+          "label": "Shards Size Overview"
+        }
+      ],
+      "title": "Which indices are so big?",
+      "text": "Open **Shards Size Overview**. The **Large Shards** tile counts the shards over 60 GB. In the **Shard List**, sort by size (largest first) and look at which indices these huge shards belong to.",
+      "question": "Which family of indices holds the largest shards of the cluster?",
+      "options": [
+        "`logs-*` data streams, rolled over every day",
+        "`.ds-ilm-history-*` and the other system indices",
+        "`app-transactions-*` indices, with a handful of shards of 100 GB and more",
+        "`metrics-*` data streams of the monitored hosts"
+      ],
+      "hints": [
+        "Sort the **Shard List** by size, descending, and read the index names of the first rows.",
+        "The biggest shards are far above the 50 GB usually recommended."
+      ],
+      "explanation": "The largest shards belong to the **`app-transactions-*`** indices (`app-transactions-000002` to `000009`): their shards weigh **105 to 159 GB**, well beyond the 50 GB usually recommended. The next steps look at why they sit on only two nodes."
+    },
+    {
+      "id": "s3",
       "title": "Why don't the others help?",
       "text": "The four other hot nodes have plenty of room, but nothing moves to them. The dashboards do not display the allocation settings of an index. Click **Discover (ES|QL)**: the query below lists the routing and block settings of the `app-transactions-*` indices. **Allocation Overview** shows where their shards sit.",
       "open": [
@@ -67,7 +93,7 @@
       "query": "FROM settings-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.name LIKE \"app-transactions-*\"\n| SORT index.name\n| KEEP index.name, index.routing.*, index.blocks.*\n| LIMIT 20"
     },
     {
-      "id": "s3",
+      "id": "s4",
       "title": "Why RED and not just yellow?",
       "text": "Open the **Elasticsearch Cluster Report** and **Allocation Overview**. Look at the unassigned shards and at the newest `app-transactions` index.",
       "open": [
@@ -97,7 +123,7 @@
       "explanation": "The rollover created the new write index **`app-transactions-000010`**, and the **primary of its shard 1 is unassigned** because the only allowed nodes are over the high watermark. A missing primary means RED, with **3 unassigned shards**. The health report shows `disk` and `shards_availability` in red, with a diagnostic citing the `include._name` filter. The read-only block is the reason for the **15,544 `write` rejections**."
     },
     {
-      "id": "s4",
+      "id": "s5",
       "title": "Root cause",
       "text": "You have the three signals: two nodes beyond the watermarks, an allocation filter on the indices, a primary that cannot be assigned.",
       "question": "What is the root cause?",
@@ -117,7 +143,7 @@
       "explanation": "The `app-legacy` policy rolls over at `max_age: 30d` **without `max_primary_shard_size`**, so shards grew to 105-159 GB, and the `_name` filter keeps them on 2 nodes. The 4 other hot nodes cannot relieve the first two."
     },
     {
-      "id": "s5",
+      "id": "s6",
       "title": "What would you do?",
       "text": "The application cannot write right now, and the next rollover will hit the same wall.",
       "question": "Which action plan is the right one? (immediate + long-term)",

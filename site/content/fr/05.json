@@ -37,6 +37,32 @@
     },
     {
       "id": "s2",
+      "correct": [
+        2
+      ],
+      "open": [
+        {
+          "dashboard": "shards-size-overview",
+          "label": "Shards Size Overview"
+        }
+      ],
+      "title": "Quels index sont si volumineux ?",
+      "text": "Ouvrez **Shards Size Overview**. La tuile **Large Shards** compte les shards de plus de 60 Go. Dans la **Shard List**, triez par taille (du plus grand au plus petit) et regardez à quels index appartiennent ces shards énormes.",
+      "question": "Quelle famille d'index contient les plus gros shards du cluster ?",
+      "options": [
+        "Les data streams `logs-*`, avec un rollover quotidien",
+        "Les index `.ds-ilm-history-*` et les autres index système",
+        "Les index `app-transactions-*`, avec quelques shards de 100 Go et plus",
+        "Les data streams `metrics-*` des hôtes supervisés"
+      ],
+      "hints": [
+        "Triez la **Shard List** par taille décroissante et lisez les noms d'index des premières lignes.",
+        "Les plus gros shards sont très au-dessus des 50 Go généralement recommandés."
+      ],
+      "explanation": "Les plus gros shards appartiennent aux index **`app-transactions-*`** (`app-transactions-000002` à `000009`) : leurs shards pèsent **105 à 159 Go**, bien au-delà des 50 Go généralement recommandés. Les étapes suivantes cherchent pourquoi ils se trouvent sur seulement deux nœuds."
+    },
+    {
+      "id": "s3",
       "title": "Pourquoi les autres ne prennent-ils pas le relais ?",
       "text": "Les quatre autres nœuds hot ont de la place, mais rien ne migre vers eux. Les dashboards n'affichent pas les paramètres d'allocation d'un index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous liste les paramètres de routage et de blocage des index `app-transactions-*`. **Allocation Overview** montre où se trouvent leurs shards.",
       "open": [
@@ -67,7 +93,7 @@
       "query": "FROM settings-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.name LIKE \"app-transactions-*\"\n| SORT index.name\n| KEEP index.name, index.routing.*, index.blocks.*\n| LIMIT 20"
     },
     {
-      "id": "s3",
+      "id": "s4",
       "title": "Pourquoi rouge et pas seulement jaune ?",
       "text": "Ouvrez l'**Elasticsearch Cluster Report** et **Allocation Overview**. Regardez les shards non assignés et l'index `app-transactions` le plus récent.",
       "open": [
@@ -97,7 +123,7 @@
       "explanation": "Le rollover a créé le nouveau write index **`app-transactions-000010`**, et le **primary de son shard 1 est non assigné** car les seuls nœuds autorisés dépassent le high watermark. Un primary manquant donne un cluster RED, avec **3 shards non assignés**. Le health report montre `disk` et `shards_availability` en rouge, avec un diagnostic qui cite le filtre `include._name`. Le bloc read-only explique les **15 544 rejets `write`**."
     },
     {
-      "id": "s4",
+      "id": "s5",
       "title": "Cause racine",
       "text": "Vous avez les trois signaux : deux nœuds au-delà des seuils, un filtre d'allocation sur les index, un primary qui ne peut pas être assigné.",
       "question": "Quelle est la cause racine ?",
@@ -117,7 +143,7 @@
       "explanation": "La politique `app-legacy` fait un rollover à `max_age: 30d` **sans `max_primary_shard_size`**, donc les shards ont grossi jusqu'à 105-159 Go, et le filtre `_name` les garde sur 2 nœuds. Les 4 autres nœuds hot ne peuvent pas soulager les deux premiers."
     },
     {
-      "id": "s5",
+      "id": "s6",
       "title": "Que feriez-vous ?",
       "text": "L'application ne peut pas écrire en ce moment, et le prochain rollover se heurtera au même mur.",
       "question": "Quel plan d'action est le bon ? (immédiat + fond)",
