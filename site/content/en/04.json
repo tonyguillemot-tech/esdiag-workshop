@@ -64,15 +64,15 @@
     {
       "id": "s3",
       "title": "Where do these indices come from?",
-      "text": "Open **Index Settings Overview** and **Datastream Operations Overview**. Look at the names and the dates of the indices, and at the tasks waiting in the cluster.",
+      "text": "These indices are not data streams. Open **Index Settings Overview**: **Index Membership** shows how many indices are standalone (neither data stream nor rollover alias), and the **Newest 20 indices** table shows the names of the most recently created ones. Look at their names and the dates in them. Then click **Discover (ES|QL)**: the query below lists the tasks waiting in the cluster (pending tasks), which no dashboard displays.",
       "open": [
         {
           "dashboard": "index-settings-overview",
           "label": "Index Settings Overview"
         },
         {
-          "dashboard": "datastream-operations-overview",
-          "label": "Datastream Operations Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "What explains the thousands of empty shards?",
@@ -80,15 +80,17 @@
         "Rollover of one data stream per tenant, run by ILM every day",
         "A snapshot restore that recreated the old indices without their data",
         "Clients creating an index on first write, and then stopping writing",
-        "A script pre-creating the daily `saas-audit-<tenant>-YYYY.MM.dd` indices for all 45 tenants, including future days, while only 9 tenants write"
+        "A script pre-creating the daily `saas-audit-<tenant>-YYYY.MM.dd` indices for every tenant, including future days"
       ],
       "correct": [
         3
       ],
       "hints": [
-        "Look at the dates in the index names: are they all in the past?"
+        "Compare the dates in the names of the newest indices with the date of the diagnostic.",
+        "Look at the `task.source` column of the pending tasks: which indices are being created?"
       ],
-      "explanation": "The `saas-audit-<tenant>-YYYY.MM.dd` indices have **3 primaries + 1 replica**, one per tenant and per day, for **45 tenants**. Only 9 tenants write, and two of them (t101, t104) produce shards of about 60 GB. The key clue: some indices are **dated in future days (D+1 to D+3)** and the pending tasks contain `create-index […-2026.12.07]`: a script pre-creates the indices for every tenant."
+      "explanation": "The `saas-audit-<tenant>-YYYY.MM.dd` indices have **3 primaries + 1 replica**, one per tenant and per day, for **45 tenants**. Only 9 tenants write, and two of them (t101, t104) produce shards of about 60 GB. The key clue: some indices are **dated in future days (D+1 to D+3)** and the pending tasks contain `create-index […-2026.12.07]`: a script pre-creates the indices for every tenant.",
+      "query": "FROM metrics-task.pending-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\"\n| SORT task.time_in_queue_millis DESC\n| KEEP task.source, task.priority, task.time_in_queue_millis\n| LIMIT 20"
     },
     {
       "id": "s4",

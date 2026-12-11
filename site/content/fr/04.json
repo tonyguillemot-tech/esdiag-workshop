@@ -64,31 +64,33 @@
     {
       "id": "s3",
       "title": "D'où viennent ces index ?",
-      "text": "Ouvrez **Index Settings Overview** et **Datastream Operations Overview**. Regardez les noms et les dates des index, ainsi que les tâches en attente dans le cluster.",
+      "text": "Ces index ne sont pas des data streams. Ouvrez **Index Settings Overview** : **Index Membership** indique combien d'index sont autonomes (ni data stream, ni rollover alias), et le tableau **Newest 20 indices** affiche les noms des index créés le plus récemment. Regardez leurs noms et les dates qu'ils contiennent. Cliquez ensuite sur **Discover (ES|QL)** : la requête ci-dessous liste les tâches en attente dans le cluster (pending tasks), qu'aucun dashboard n'affiche.",
       "open": [
         {
           "dashboard": "index-settings-overview",
           "label": "Index Settings Overview"
         },
         {
-          "dashboard": "datastream-operations-overview",
-          "label": "Datastream Operations Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "Qu'est-ce qui explique ces milliers de shards vides ?",
       "options": [
-        "Un rollover de data stream par tenant, exécuté chaque jour par ILM",
-        "Une restauration de snapshot qui a recréé d'anciens index sans leurs données",
+        "Le rollover d'un data stream par tenant, lancé par ILM chaque jour",
+        "Une restauration de snapshot qui a recréé les anciens index sans leurs données",
         "Des clients qui créent un index à la première écriture, puis cessent d'écrire",
-        "Un script qui pré-crée les index journaliers `saas-audit-<tenant>-YYYY.MM.dd` pour les 45 tenants, y compris pour des jours futurs, alors que seuls 9 tenants écrivent"
+        "Un script qui pré-crée les index quotidiens `saas-audit-<tenant>-YYYY.MM.dd` pour tous les tenants, y compris pour des jours futurs"
       ],
       "correct": [
         3
       ],
       "hints": [
-        "Regardez les dates dans les noms d'index : sont-elles toutes dans le passé ?"
+        "Comparez les dates dans les noms des index les plus récents avec la date du diagnostic.",
+        "Regardez la colonne `task.source` des pending tasks : quels index sont en cours de création ?"
       ],
-      "explanation": "Les index `saas-audit-<tenant>-YYYY.MM.dd` ont **3 primaries + 1 replica**, un par tenant et par jour, pour **45 tenants**. Seuls 9 tenants écrivent, et 2 d'entre eux (t101, t104) produisent des shards de ~60 Go. L'indice clé : il existe des index **datés de jours futurs (J+1 à J+3)** et les pending tasks contiennent des `create-index […-2026.12.07]` : un script pré-crée les index pour tous les tenants."
+      "explanation": "Les index `saas-audit-<tenant>-YYYY.MM.dd` ont **3 primaries + 1 replica**, un par tenant et par jour, pour **45 tenants**. Seuls 9 tenants écrivent, et 2 d'entre eux (t101, t104) produisent des shards de ~60 Go. L'indice clé : il existe des index **datés de jours futurs (J+1 à J+3)** et les pending tasks contiennent des `create-index […-2026.12.07]` : un script pré-crée les index pour tous les tenants.",
+      "query": "FROM metrics-task.pending-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\"\n| SORT task.time_in_queue_millis DESC\n| KEEP task.source, task.priority, task.time_in_queue_millis\n| LIMIT 20"
     },
     {
       "id": "s4",
