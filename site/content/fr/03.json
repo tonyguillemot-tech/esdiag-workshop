@@ -8,15 +8,11 @@
     {
       "id": "s1",
       "title": "À quelle fréquence a lieu le rollover ?",
-      "text": "Ouvrez **Data Stream Detail** et sélectionnez le data stream `logs-kubernetes.container_logs-prod`. Regardez la **Generation**, le graphique **Age by backing index** et la colonne **Since Rollover** (durée pendant laquelle chaque backing index a été l'index d'écriture).",
+      "text": "Ouvrez **Data Stream Detail** (le data stream `logs-kubernetes.container_logs-prod` est déjà sélectionné). Regardez les tuiles du haut (**Backing Indices**, **Generation**) et le graphique **Write phase duration by backing index** : il montre combien de temps chaque backing index a reçu des écritures avant le rollover suivant.",
       "open": [
         {
           "dashboard": "data-stream-detail",
           "label": "Data Stream Detail"
-        },
-        {
-          "dashboard": "lifecycle-overview",
-          "label": "Lifecycle Overview"
         }
       ],
       "question": "À quelle fréquence ce data stream fait-il un rollover ?",
@@ -30,15 +26,15 @@
         2
       ],
       "hints": [
-        "Regardez le temps écoulé entre deux backing indices consécutifs dans **Since Rollover**.",
-        "Comparez la génération du data stream avec le nombre de backing indices créés sur les 7 derniers jours."
+        "Dans **Write phase duration by backing index**, lisez la longueur des barres : c'est le temps entre deux rollovers.",
+        "La colonne **Write Phase** du tableau *Lifecycle and rollover thresholds* donne la même valeur pour chaque backing index."
       ],
-      "explanation": "**Un rollover environ toutes les 76 minutes** (entre 72 et 94 minutes), soit environ 17 par jour au lieu d'1 attendu. Le data stream est en **génération 1 534** et compte **133 backing indices sur 7 jours**."
+      "explanation": "**Un rollover environ toutes les 76 minutes** (la phase d'écriture dure entre 1,2 et 1,5 heure, soit 72 à 94 minutes), environ 17 par jour au lieu d'1 attendu. Les tuiles montrent la **génération 1 534** et **133 backing indices sur 7 jours**."
     },
     {
       "id": "s2",
       "title": "Qu'est-ce qui les déclenche ?",
-      "text": "Restez dans **Data Stream Detail** et regardez les **seuils de rollover** (`max_age`, `max_docs`…), la taille **Primary Store** de chaque backing index (sa taille au moment du rollover) et le nombre de **Primary Shards**.",
+      "text": "Restez dans **Data Stream Detail**. Dans le tableau **Lifecycle and rollover thresholds**, regardez les déclencheurs (`max_age`, `max_docs`, `max_primary_shard_docs`). Regardez ensuite **Primary store size by backing index** (la taille de chaque backing index au moment de son rollover) et la tuile **Primary Shards**.",
       "open": [
         {
           "dashboard": "data-stream-detail",
@@ -60,10 +56,10 @@
         1
       ],
       "hints": [
-        "L'âge de chaque backing index est très inférieur à `max_age` : autre chose déclenche le rollover.",
-        "Regardez la taille Primary Store des backing indices au moment du rollover : elle est presque toujours la même."
+        "La phase d'écriture dure environ 1,5 heure alors que `max_age` vaut 1 jour, et les autres déclencheurs sont vides (null) : ni `max_age` ni le nombre de documents ne déclenchent.",
+        "Regardez **Primary store size by backing index** : tous les index basculent à presque la même taille."
       ],
-      "explanation": "Chaque backing index bascule quand il atteint **environ 28-30 Go**, avec **1 seul primary** : c'est la condition `max_primary_shard_size: 30gb` de la politique ILM `logs-k8s-prod` (le dashboard montre la taille au rollover, le paramètre lui-même est dans la politique). Cela représente environ **650 Go par jour** sur un seul shard : le plafond de taille se déclenche bien avant `max_age: 1d` (jamais atteint)."
+      "explanation": "Chaque backing index bascule quand il atteint **environ 28-30 Go**, avec **1 primary** (133 backing indices, 133 primary shards). Le tableau montre `max_age: 1d` (jamais atteint, la phase d'écriture dure 1,5 h) et aucun déclencheur sur les documents : le déclencheur est donc le plafond de taille, `max_primary_shard_size: 30gb` de la politique ILM `logs-k8s-prod` (le paramètre est dans la politique, le dashboard en montre l'effet). Le graphique **Indexing rate** montre environ **500 Go par jour** sur un seul shard : le plafond de taille se déclenche bien avant l'âge."
     },
     {
       "id": "s3",
