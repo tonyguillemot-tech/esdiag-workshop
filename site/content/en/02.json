@@ -51,7 +51,8 @@
         },
         {
           "dashboard": "node-detail",
-          "label": "Node Detail"
+          "label": "Node Detail",
+          "query": "node.name:(es-hot-02 or es-hot-04)"
         }
       ],
       "question": "Where is the saturation?",
