@@ -54,6 +54,8 @@
     let url = a.dataset.kibana;
     if (a.dataset.discover) {
       // Discover is another Kibana app: load the full URL (the query already filters on diagnostic.id).
+      // That full load drops the pinned filter, so the next dashboard click must recreate it via a short link.
+      kLoaded = null;
     } else if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
