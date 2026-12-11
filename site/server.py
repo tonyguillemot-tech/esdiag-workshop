@@ -147,8 +147,10 @@ class Handler(SimpleHTTPRequestHandler):
         did = (rt.get("diag_ids") or {}).get(nn)
         slug = f"d{nn}-{dash}"[:80]
         params = {"dashboardId": dash, "timeRange": {"from": "now-10y", "to": "now"}, "preserveSavedFilters": True}
+        # Always send the query, empty when the button has none: otherwise Kibana restores the last query
+        # typed on this dashboard (e.g. the filter of a previous scenario).
+        params["query"] = {"language": "kuery", "query": kql}
         if kql:  # optional KQL focus (e.g. index.ilm.phase:hot); own slug per query
-            params["query"] = {"language": "kuery", "query": kql}
             slug = f"d{nn}-{dash}-{hashlib.md5(kql.encode()).hexdigest()[:6]}"[:80]
         if did:
             params["filters"] = [{"meta": {"alias": None, "disabled": False, "negate": False, "key": "diagnostic.id",

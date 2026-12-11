@@ -59,7 +59,8 @@
     } else if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
-      const kq = a.dataset.q ? `&_a=(query:(language:kuery,query:'${encodeURIComponent(a.dataset.q.replace(/!/g, '!!').replace(/'/g, "!'"))}'))` : '';
+      // Always set the query (empty if none) so a filter typed earlier on this dashboard does not stick.
+      const kq = `&_a=(query:(language:kuery,query:'${encodeURIComponent((a.dataset.q || '').replace(/!/g, '!!').replace(/'/g, "!'"))}'))`;
       url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))${kq}`;
     } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
