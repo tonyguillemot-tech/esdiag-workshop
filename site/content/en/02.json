@@ -39,7 +39,7 @@
     {
       "id": "s2",
       "title": "Which resources, which nodes?",
-      "text": "Open **Ingest Nodes**: *Node CPU utilization percent* and the **Write Thread Pool** table give the CPU, active threads, queue and rejections of each node. **Indexing Pressure** adds the memory used by indexing pressure. Compare the four hot nodes.",
+      "text": "Open **Ingest Nodes**: *Node CPU utilization percent* and the **Write Thread Pool** table give the CPU, active threads, queue and rejections of each node. **Indexing Pressure** adds the memory used by indexing pressure, and **Node Detail** gives the full picture of one node (thread pools, indexing pressure by stage, shards). Compare the four hot nodes.",
       "open": [
         {
           "dashboard": "ingest-nodes-overview",
@@ -48,6 +48,10 @@
         {
           "dashboard": "indexing-pressure",
           "label": "Indexing Pressure"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
         }
       ],
       "question": "Where is the saturation?",
@@ -69,7 +73,7 @@
     {
       "id": "s3",
       "title": "Is 99% CPU the real ceiling?",
-      "text": "The cluster runs on Kubernetes. Open **Hosts Overview** and look at the **Node cgroup throttling** panel (number of times throttled and time throttled, per node). Compare es-hot-02 and es-hot-04 with the other nodes.",
+      "text": "The cluster runs on Kubernetes. Open **Hosts Overview**: compare **Node CPU utilization percent** with the **Node cgroup throttling** panel (count and duration of throttling, per node). Look at es-hot-02 and es-hot-04 against the other nodes.",
       "open": [
         {
           "dashboard": "hosts-overview",
@@ -78,7 +82,7 @@
       ],
       "question": "What does the container CPU data tell you?",
       "options": [
-        "es-hot-02 and es-hot-04 are throttled by the cgroup quota far more than the other nodes: at 99% CPU they hit their container limit, they do not get CPU continuously",
+        "es-hot-02 and es-hot-04 are throttled by the cgroup quota far more than the other nodes (about 3 million throttling events and more than a day of cumulated throttled time, versus well under 1 million): at 99% CPU they hit the limit of their container",
         "Yes, 99% CPU is the ceiling: the nodes are simply undersized and need more vCPUs in the same way as any VM",
         "The heap is full and the garbage collector consumes the CPU",
         "Only es-hot-01 and es-hot-03 are throttled; es-hot-02 and es-hot-04 get all their CPU"
@@ -90,7 +94,7 @@
         "A container can be slowed down even when the host has free CPU.",
         "Look at the throttled count and the throttled time of each node."
       ],
-      "explanation": "The CPU is not the real ceiling: the **cgroup throttles es-hot-02 and es-hot-04** (about 4 periods out of 10: `number_of_times_throttled` vs `number_of_elapsed_periods`), with a throttled count and time far above the other nodes. The pods do not even get their 8 CPU continuously."
+      "explanation": "The CPU is not the real ceiling: **es-hot-02 and es-hot-04 are at 99% and 98% CPU and the cgroup throttles them heavily** (about 3 million throttling events and more than a day of cumulated throttled time, against well under 1 million for es-hot-01 and es-hot-03, which sit around 60%). The pods do not even get their 8 CPU continuously."
     },
     {
       "id": "s4",

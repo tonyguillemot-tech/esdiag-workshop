@@ -39,7 +39,7 @@
     {
       "id": "s2",
       "title": "Quelles ressources, sur quels nœuds ?",
-      "text": "Ouvrez **Ingest Nodes** : *Node CPU utilization percent* et le tableau **Write Thread Pool** donnent le CPU, les threads actifs, la queue et les rejets de chaque nœud. **Indexing Pressure** ajoute la mémoire utilisée par l'indexing pressure. Comparez les quatre nœuds hot.",
+      "text": "Ouvrez **Ingest Nodes** : *Node CPU utilization percent* et le tableau **Write Thread Pool** donnent le CPU, les threads actifs, la queue et les rejets de chaque nœud. **Indexing Pressure** ajoute la mémoire utilisée par l'indexing pressure, et **Node Detail** donne la vue complète d'un nœud (pools de threads, indexing pressure par étape, shards). Comparez les quatre nœuds hot.",
       "open": [
         {
           "dashboard": "ingest-nodes-overview",
@@ -48,6 +48,10 @@
         {
           "dashboard": "indexing-pressure",
           "label": "Indexing Pressure"
+        },
+        {
+          "dashboard": "node-detail",
+          "label": "Node Detail"
         }
       ],
       "question": "Où se situe la saturation ?",
@@ -69,7 +73,7 @@
     {
       "id": "s3",
       "title": "Le CPU à 99 % est-il le vrai plafond ?",
-      "text": "Le cluster tourne sur Kubernetes. Ouvrez **Hosts Overview** et regardez le panneau **Node cgroup throttling** (nombre de fois bridé et temps de bridage, par nœud). Comparez es-hot-02 et es-hot-04 aux autres nœuds.",
+      "text": "Le cluster tourne sur Kubernetes. Ouvrez **Hosts Overview** : comparez **Node CPU utilization percent** et le panneau **Node cgroup throttling** (nombre et durée de bridage, par nœud). Regardez es-hot-02 et es-hot-04 par rapport aux autres nœuds.",
       "open": [
         {
           "dashboard": "hosts-overview",
@@ -78,7 +82,7 @@
       ],
       "question": "Que disent les données CPU du conteneur ?",
       "options": [
-        "es-hot-02 et es-hot-04 sont bridés par le quota cgroup bien plus que les autres nœuds : à 99 % de CPU ils touchent la limite de leur conteneur, ils n'obtiennent pas le CPU de façon continue",
+        "es-hot-02 et es-hot-04 sont bridés par le quota cgroup bien plus que les autres nœuds (environ 3 millions d'événements de bridage et plus d'une journée de temps bridé cumulé, contre bien moins de 1 million) : à 99 % de CPU ils touchent la limite de leur conteneur",
         "Oui, 99 % de CPU est le plafond : les nœuds sont simplement sous-dimensionnés et il leur faut plus de vCPU, comme pour n'importe quelle VM",
         "La heap est pleine et le garbage collector consomme le CPU",
         "Seuls es-hot-01 et es-hot-03 sont bridés ; es-hot-02 et es-hot-04 obtiennent tout leur CPU"
@@ -90,7 +94,7 @@
         "Un conteneur peut être ralenti même quand l'hôte a du CPU libre.",
         "Regardez le nombre de fois bridé et le temps de bridage de chaque nœud."
       ],
-      "explanation": "Le CPU n'est pas le vrai plafond : le **cgroup bride es-hot-02 et es-hot-04** (environ 4 périodes sur 10 : `number_of_times_throttled` rapporté à `number_of_elapsed_periods`), avec un nombre et un temps de bridage très supérieurs aux autres nœuds. Les pods n'obtiennent même pas leurs 8 CPU de façon continue."
+      "explanation": "Le CPU n'est pas le vrai plafond : **es-hot-02 et es-hot-04 sont à 99 % et 98 % de CPU et le cgroup les bride fortement** (environ 3 millions d'événements de bridage et plus d'une journée de temps bridé cumulé, contre bien moins de 1 million pour es-hot-01 et es-hot-03, autour de 60 %). Les pods n'obtiennent même pas leurs 8 CPU de façon continue."
     },
     {
       "id": "s4",
