@@ -19,7 +19,7 @@
       "options": [
         "About once a day, as expected with a daily rollover",
         "About every 4 hours",
-        "About every 76 minutes (between 72 and 94 minutes)",
+        "About every 1.3 hours (between 1.2 and 1.5 hours)",
         "About every 30 minutes"
       ],
       "correct": [
@@ -29,7 +29,7 @@
         "Read the length of the bars in **Write phase duration by backing index**: it is the time between two rollovers.",
         "The **Write Phase** column of the *Lifecycle and rollover thresholds* table gives the same value for each backing index."
       ],
-      "explanation": "**One rollover about every 76 minutes**: the write phase lasts between 1.2 and 1.5 hours (72 to 94 minutes), i.e. about 17 rollovers per day instead of the 1 expected with a daily rollover."
+      "explanation": "**One rollover about every 1.3 hours** (about 76 minutes): the write phase lasts between 1.2 and 1.5 hours, i.e. about 17 rollovers per day instead of the 1 expected with a daily rollover."
     },
     {
       "id": "s2",
@@ -48,7 +48,7 @@
       "question": "Which condition triggers the rollovers?",
       "options": [
         "`max_age: 1d`: the indices are rolled over every day",
-        "A size cap: each backing index rolls over when its single primary reaches about 30 GB, after about 75 minutes",
+        "A size cap: each backing index rolls over when its single primary reaches about 30 GB, after about 1.3 hours",
         "A script or an operator triggering manual rollovers",
         "A `max_docs` condition set too low in the policy"
       ],

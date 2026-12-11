@@ -19,7 +19,7 @@
       "options": [
         "Environ une fois par jour, comme attendu avec un rollover quotidien",
         "Environ toutes les 4 heures",
-        "Environ toutes les 76 minutes (entre 72 et 94 minutes)",
+        "Environ toutes les 1,3 heure (entre 1,2 et 1,5 heure)",
         "Environ toutes les 30 minutes"
       ],
       "correct": [
@@ -29,7 +29,7 @@
         "Lisez la longueur des barres dans **Write phase duration by backing index** : c'est le temps entre deux rollovers.",
         "La colonne **Write Phase** du tableau *Lifecycle and rollover thresholds* donne la même valeur pour chaque backing index."
       ],
-      "explanation": "**Un rollover environ toutes les 76 minutes** : la phase d'écriture dure entre 1,2 et 1,5 heure (72 à 94 minutes), soit environ 17 rollovers par jour au lieu d'1 attendu avec un rollover quotidien."
+      "explanation": "**Un rollover environ toutes les 1,3 heure** (environ 76 minutes) : la phase d'écriture dure entre 1,2 et 1,5 heure, soit environ 17 rollovers par jour au lieu d'1 attendu avec un rollover quotidien."
     },
     {
       "id": "s2",
@@ -48,7 +48,7 @@
       "question": "Quelle condition déclenche les rollovers ?",
       "options": [
         "`max_age: 1d` : les index sont basculés chaque jour",
-        "Un plafond de taille : chaque backing index bascule quand son unique primary atteint environ 30 Go, après 75 minutes environ",
+        "Un plafond de taille : chaque backing index bascule quand son unique primary atteint environ 30 Go, après 1,3 heure environ",
         "Un script ou un opérateur qui déclenche des rollovers manuels",
         "Une condition `max_docs` trop basse dans la politique"
       ],
