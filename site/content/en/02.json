@@ -8,7 +8,7 @@
     {
       "id": "s1",
       "title": "How long, and how far?",
-      "text": "Open **Node Tasks Overview** and **Bulk Tasks Overview**. Look for the long-running tasks of the cluster and their status.",
+      "text": "Open **Node Tasks Overview**. In the **Task List** (and the *Top 25 task.action* chart), sort by **Running Time**: a load test should last a few minutes. **Bulk Tasks Overview** gives the bulk side (bulk sizes, tasks per node).",
       "open": [
         {
           "dashboard": "node-tasks-overview",
@@ -19,21 +19,21 @@
           "label": "Bulk Tasks Overview"
         }
       ],
-      "question": "How long has the reindex task been running, and how much of it is done?",
+      "question": "Which task has been running for far longer than a load test should, and for how long?",
       "options": [
-        "About 20 minutes, almost finished",
-        "About 9.5 hours, roughly 38% done",
-        "About 2 hours, roughly 90% done",
-        "About 9.5 hours, roughly 90% done"
+        "`indices:data/write/reindex`, running for about 9.5 hours",
+        "`indices:data/write/bulk`, running for about 20 minutes",
+        "`cluster:monitor/stats`, running for about 2 hours",
+        "`indices:data/read/search`, running for about 9.5 hours"
       ],
       "correct": [
-        1
+        0
       ],
       "hints": [
-        "Compare the start time of the task with the expected duration of a load test.",
-        "Look at the `indices:data/write/reindex` task and its `created` and `total` counters."
+        "Sort the Task List by Running Time and look at the top.",
+        "The task is a data movement between indices, not a search or a monitoring call."
       ],
-      "explanation": "The `indices:data/write/reindex` task started **9.5 hours ago**: `created` is 171 M out of a `total` of 452 M, i.e. **38%**. A test planned for a few minutes will last more than 24 hours at this pace."
+      "explanation": "The `indices:data/write/reindex` task has been running for **about 9.5 hours**. A test planned for a few minutes is still going: this long-running reindex is what keeps the hot nodes busy."
     },
     {
       "id": "s2",
@@ -128,7 +128,7 @@
     {
       "id": "s5",
       "title": "Root cause",
-      "text": "You have the signals: a reindex at 38% after 9.5 hours, two saturated hot nodes that are throttled by their container, and an index with settings unsuited to a bulk load.",
+      "text": "You have the signals: a reindex running for 9.5 hours, two saturated hot nodes that are throttled by their container, and an index with settings unsuited to a bulk load.",
       "question": "What is the root cause?",
       "options": [
         "The cluster lacks resources overall: it needs more hot nodes",
