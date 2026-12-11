@@ -34,7 +34,7 @@
     {
       "id": "s2",
       "title": "What triggers them?",
-      "text": "Stay in **Data Stream Detail**, which opens focused on the **hot** phase (`index.ilm.phase: hot`) so the warm indices do not get in the way. In the **Lifecycle and rollover thresholds** table, look at the triggers (`max_age`, `max_docs`, `max_primary_shard_docs`). Then look at **Primary store size by backing index** (the size of each backing index when it rolled over) and at the **Primary Shards** tile.",
+      "text": "The dashboards show that the indices roll over every ~1.3 hours, far below `max_age: 1d`, and that the document-based triggers are empty. Look at **Primary store size by backing index** in **Data Stream Detail** (hot phase only): every index rolls over at almost the same size. The dashboards do not display the size condition itself. To read it, click **Discover (ES|QL)**: the query below reads the rollover conditions of the ILM policy `logs-k8s-prod`.",
       "open": [
         {
           "dashboard": "data-stream-detail",
@@ -42,8 +42,8 @@
           "query": "index.ilm.phase:hot"
         },
         {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "Which condition triggers the rollovers?",
@@ -57,10 +57,11 @@
         1
       ],
       "hints": [
-        "The write phase lasts about 1.5 hours while `max_age` is 1 day, and the other triggers are empty (null): `max_age` and the document counts are not what fires.",
-        "Look at **Primary store size by backing index**: every index rolls over at almost the same size."
+        "`max_age` is 1 day but the write phase lasts about 1.3 hours, and `max_docs` is empty: something else fires.",
+        "Compare the size at which the indices roll over (**Primary store size by backing index**) with `max_primary_shard_size` in the policy."
       ],
-      "explanation": "Each backing index is rolled over when it reaches **about 28-30 GB**, with **1 primary** (133 backing indices, 133 primary shards). The table shows `max_age: 1d` (never reached, the write phase lasts 1.5 h) and no document trigger, so the trigger is the size cap: `max_primary_shard_size: 30gb` of the ILM policy `logs-k8s-prod` (the setting itself is in the policy, the dashboard shows its effect). The **Indexing rate** chart shows about **500 GB per day** on a single shard, so the size cap fires long before the age."
+      "explanation": "The ES|QL query shows the rollover conditions of the policy `logs-k8s-prod`: `max_age: 1d` and **`max_primary_shard_size: 30gb`**. The **Primary store size by backing index** chart shows that every backing index rolls over at **about 28-30 GB** with **1 primary**, after only about 1.3 hours, so the size cap fires long before the age. The **Indexing rate** chart shows about **500 GB per day** going through a single shard.",
+      "query": "FROM settings-ilm-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND ilm.name == \"logs-k8s-prod\"\n| KEEP ilm.name,\n       ilm.policy.phases.hot.actions.rollover.max_age,\n       ilm.policy.phases.hot.actions.rollover.max_primary_shard_size,\n       ilm.policy.phases.hot.actions.rollover.max_docs"
     },
     {
       "id": "s3",

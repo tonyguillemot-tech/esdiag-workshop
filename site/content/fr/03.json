@@ -34,7 +34,7 @@
     {
       "id": "s2",
       "title": "Qu'est-ce qui les déclenche ?",
-      "text": "Restez dans **Data Stream Detail**, qui s'ouvre centré sur la phase **hot** (`index.ilm.phase: hot`) pour que les index warm ne gênent pas la lecture. Dans le tableau **Lifecycle and rollover thresholds**, regardez les déclencheurs (`max_age`, `max_docs`, `max_primary_shard_docs`). Regardez ensuite **Primary store size by backing index** (la taille de chaque backing index au moment de son rollover) et la tuile **Primary Shards**.",
+      "text": "Les dashboards montrent que les index basculent toutes les ~1,3 heure, bien en dessous de `max_age: 1d`, et que les déclencheurs sur les documents sont vides. Regardez **Primary store size by backing index** dans **Data Stream Detail** (phase hot uniquement) : tous les index basculent à presque la même taille. Les dashboards n'affichent pas la condition de taille elle-même. Pour la lire, cliquez sur **Discover (ES|QL)** : la requête ci-dessous lit les conditions de rollover de la politique ILM `logs-k8s-prod`.",
       "open": [
         {
           "dashboard": "data-stream-detail",
@@ -42,8 +42,8 @@
           "query": "index.ilm.phase:hot"
         },
         {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "Quelle condition déclenche les rollovers ?",
@@ -57,10 +57,11 @@
         1
       ],
       "hints": [
-        "La phase d'écriture dure environ 1,5 heure alors que `max_age` vaut 1 jour, et les autres déclencheurs sont vides (null) : ni `max_age` ni le nombre de documents ne déclenchent.",
-        "Regardez **Primary store size by backing index** : tous les index basculent à presque la même taille."
+        "`max_age` vaut 1 jour mais la phase d'écriture dure environ 1,3 heure, et `max_docs` est vide : autre chose se déclenche.",
+        "Comparez la taille à laquelle les index basculent (**Primary store size by backing index**) avec `max_primary_shard_size` dans la politique."
       ],
-      "explanation": "Chaque backing index bascule quand il atteint **environ 28-30 Go**, avec **1 primary** (133 backing indices, 133 primary shards). Le tableau montre `max_age: 1d` (jamais atteint, la phase d'écriture dure 1,5 h) et aucun déclencheur sur les documents : le déclencheur est donc le plafond de taille, `max_primary_shard_size: 30gb` de la politique ILM `logs-k8s-prod` (le paramètre est dans la politique, le dashboard en montre l'effet). Le graphique **Indexing rate** montre environ **500 Go par jour** sur un seul shard : le plafond de taille se déclenche bien avant l'âge."
+      "explanation": "La requête ES|QL montre les conditions de rollover de la politique `logs-k8s-prod` : `max_age: 1d` et **`max_primary_shard_size: 30gb`**. Le graphique **Primary store size by backing index** montre que chaque backing index bascule à **environ 28-30 Go** avec **1 primary**, après seulement environ 1,3 heure : le plafond de taille se déclenche bien avant l'âge. Le graphique **Indexing rate** montre environ **500 Go par jour** sur un seul shard.",
+      "query": "FROM settings-ilm-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND ilm.name == \"logs-k8s-prod\"\n| KEEP ilm.name,\n       ilm.policy.phases.hot.actions.rollover.max_age,\n       ilm.policy.phases.hot.actions.rollover.max_primary_shard_size,\n       ilm.policy.phases.hot.actions.rollover.max_docs"
     },
     {
       "id": "s3",
