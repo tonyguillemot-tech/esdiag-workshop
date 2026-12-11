@@ -8,32 +8,28 @@
     {
       "id": "s1",
       "title": "How many shards?",
-      "text": "Open **Shards Size Overview** and **Indices Overview**. Count the shards of the cluster and look at their size.",
+      "text": "Open **Shards Size Overview**. Read the total number of shards in the header of the **Shard List**, the **Small Shards** tile (under 1 GB) and the **Shard Size Distribution** chart, in particular its first bar (0B → 1MB): a shard of less than 1 MB is practically empty.",
       "open": [
         {
           "dashboard": "shards-size-overview",
           "label": "Shards Size Overview"
-        },
-        {
-          "dashboard": "indices-overview",
-          "label": "Indices Overview"
         }
       ],
-      "question": "How many shards does the cluster have, and how many are empty?",
+      "question": "How many shards does the cluster have in total (primaries and replicas), and how many of them are practically empty?",
       "options": [
-        "About 1,500 shards, 120 of them empty",
-        "2,792 shards, 410 of them empty (about 15%)",
-        "2,792 shards, 2,378 of them empty (85%)",
-        "487 shards, none empty"
+        "About 1,000 shards, about 100 of them practically empty",
+        "2,792 shards, about 400 of them practically empty (about 15%)",
+        "2,792 shards, about 2,400 of them practically empty (about 85%)",
+        "About 500 shards, none empty"
       ],
       "correct": [
         2
       ],
       "hints": [
-        "Compare the number of shards with the number of indices and with the size of each shard.",
-        "Filter the shards that hold 0 documents or a few bytes."
+        "The total is at the top of the **Shard List** (the **Primary Shards** tile only counts the primaries).",
+        "Look at the height of the first bar (0B → 1MB) of **Shard Size Distribution**, and compare it with the other bars."
       ],
-      "explanation": "The cluster has **2,792 shards, of which 2,378 are empty (85%)**, spread over **487 indices**. The `cluster.max_shards_per_node` limit was raised to 1,500."
+      "explanation": "The **Shard List** shows **2,792 shards** in total. The first bar of **Shard Size Distribution** (0B → 1MB) holds about **2,400 shards**, which is also what the **Small Shards** tile (under 1 GB, 2.4k) says: about **85%** of the shards are practically empty. Only **36 shards** exceed 60 GB."
     },
     {
       "id": "s2",
