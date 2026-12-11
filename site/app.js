@@ -46,7 +46,7 @@
     if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
-      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}`;
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))`;
     } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash})});
