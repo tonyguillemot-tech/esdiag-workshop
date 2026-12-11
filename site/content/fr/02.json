@@ -8,15 +8,15 @@
     {
       "id": "s1",
       "title": "Depuis combien de temps, et où en est-on ?",
-      "text": "Ouvrez **Node Tasks Overview** et triez sa **Task List** par **Running Time** : les dashboards montrent quelle tâche tourne depuis beaucoup trop longtemps. Ils ne montrent pas son avancement. Pour cela, ouvrez **Discover** dans Kibana (mode ES|QL) et exécutez la requête ci-dessous : elle lit le statut de la tâche (`created` sur `total`).",
+      "text": "Ouvrez **Node Tasks Overview** et triez la **Task List** par **Running Time** : les dashboards montrent quelle tâche tourne depuis beaucoup trop longtemps. Ils ne montrent pas sa progression. Pour cela, cliquez sur **Discover (ES|QL)** : la requête ci-dessous s'ouvre déjà chargée et lit le statut de la tâche (`created` sur `total`).",
       "open": [
         {
           "dashboard": "node-tasks-overview",
           "label": "Node Tasks Overview"
         },
         {
-          "dashboard": "bulk-tasks-overview",
-          "label": "Bulk Tasks Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "Depuis combien de temps la tâche de reindex tourne-t-elle, et quelle part est faite ?",

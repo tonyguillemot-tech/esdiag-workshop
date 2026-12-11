@@ -8,15 +8,15 @@
     {
       "id": "s1",
       "title": "How long, and how far?",
-      "text": "Open **Node Tasks Overview** and sort its **Task List** by **Running Time**: the dashboards show which task runs for far too long. The dashboards do not show how far it has progressed. For that, open **Discover** in Kibana (ES|QL mode) and run the query below: it reads the task status (`created` out of `total`).",
+      "text": "Open **Node Tasks Overview** and sort its **Task List** by **Running Time**: the dashboards show which task runs for far too long. They do not show how far it has progressed. For that, click **Discover (ES|QL)**: the query below opens already loaded and reads the task status (`created` out of `total`).",
       "open": [
         {
           "dashboard": "node-tasks-overview",
           "label": "Node Tasks Overview"
         },
         {
-          "dashboard": "bulk-tasks-overview",
-          "label": "Bulk Tasks Overview"
+          "discover": true,
+          "label": "Discover (ES|QL)"
         }
       ],
       "question": "How long has the reindex task been running, and how much of it is done?",

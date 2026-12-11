@@ -30,7 +30,7 @@ for L in ("en", "fr"):
             if not s.get("correct") or any((not isinstance(c, int)) or c < 0 or c >= n for c in s.get("correct", [])):
                 e(f"{L}/{f}/{s.get('id')}: bad correct index")
             for o in s.get("open", []):
-                if o.get("dashboard") not in ids: e(f"{L}/{f}/{s.get('id')}: unknown dashboard {o.get('dashboard')}")
+                if not o.get("discover") and o.get("dashboard") not in ids: e(f"{L}/{f}/{s.get('id')}: unknown dashboard {o.get('dashboard')}")
             if not s.get("hints"): e(f"{L}/{f}/{s.get('id')}: no hints")
 for f, d in langs.items():
     if set(d) != {"en", "fr"}: e(f"{f}: missing a language"); continue
@@ -38,7 +38,7 @@ for f, d in langs.items():
     if len(a) != len(b): e(f"{f}: step count differs en/fr"); continue
     for x, y in zip(a, b):
         if x["id"] != y["id"] or x["correct"] != y["correct"] or len(x["options"]) != len(y["options"]) \
-           or [o["dashboard"] for o in x.get("open", [])] != [o["dashboard"] for o in y.get("open", [])]:
+           or [o.get("dashboard") for o in x.get("open", [])] != [o.get("dashboard") for o in y.get("open", [])]:
             e(f"{f}/{x['id']}: en/fr structure differs (id, correct, options, dashboards)")
 print("\n".join(err) if err else f"content OK ({len(langs)} scenarios)")
 sys.exit(1 if err else 0)

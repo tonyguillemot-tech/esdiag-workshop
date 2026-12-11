@@ -21,6 +21,15 @@
     return `${base}/s/${cfg.space}/app/dashboards#/view/${dash}?_g=(${g})`;
   }
 
+  // Discover in ES|QL mode with the step's query preloaded (rison string: ! and ' are escaped with !).
+  function discoverUrl(query, nn) {
+    const base = kibanaBase();
+    if (!base || !query) return '';
+    const q = query.replace(/\{\{diagnostic_id\}\}/g, (cfg.diag_ids || {})[nn] || '').replace(/!/g, '!!').replace(/'/g, "!'");
+    return `${base}/s/${cfg.space}/app/discover#/?_g=(time:(from:now-10y,to:now))` +
+      `&_a=(dataSource:(type:esql),query:(esql:'${encodeURIComponent(q)}'))`;
+  }
+
   function kibanaBase() {
     return (/-8080-/.test(location.host)
       ? location.protocol + '//' + location.host.replace('-8080-', '-443-')
@@ -43,7 +52,9 @@
     e.preventDefault();
     const nn = (location.hash.match(/#\/(\d\d)/) || [])[1];
     let url = a.dataset.kibana;
-    if (kLoaded === nn) {
+    if (a.dataset.discover) {
+      // Discover is another Kibana app: load the full URL (the query already filters on diagnostic.id).
+    } else if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
       url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))`;
@@ -111,6 +122,10 @@
       if (s.query) html += `<pre class="esql">${esc(s.query.replace(/\{\{diagnostic_id\}\}/g, (cfg.diag_ids || {})[nn] || '<diagnostic.id>'))}</pre>`;
       if (s.open && s.open.length) {
         html += '<div class="links">' + s.open.map((o) => {
+          if (o.discover) {
+            const u = discoverUrl(s.query, nn);
+            return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-discover="1" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
+          }
           const u = dashUrl(o.dashboard, nn);
           return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-dash="${o.dashboard}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
         }).join('') + '</div>';
