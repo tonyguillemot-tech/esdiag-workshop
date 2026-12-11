@@ -39,15 +39,15 @@
     {
       "id": "s2",
       "title": "Which resources, which nodes?",
-      "text": "Open **Indexing Pressure** and **Nodes Summary**. Compare the four hot nodes: CPU, `write` thread pool, queue, rejections and memory used by indexing pressure.",
+      "text": "Open **Ingest Nodes**: *Node CPU utilization percent* and the **Write Thread Pool** table give the CPU, active threads, queue and rejections of each node. **Indexing Pressure** adds the memory used by indexing pressure. Compare the four hot nodes.",
       "open": [
+        {
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
+        },
         {
           "dashboard": "indexing-pressure",
           "label": "Indexing Pressure"
-        },
-        {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
         }
       ],
       "question": "Where is the saturation?",

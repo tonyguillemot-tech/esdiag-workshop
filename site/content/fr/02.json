@@ -39,15 +39,15 @@
     {
       "id": "s2",
       "title": "Quelles ressources, sur quels nœuds ?",
-      "text": "Ouvrez **Indexing Pressure** et **Nodes Summary**. Comparez les quatre nœuds hot : CPU, pool de threads `write`, queue, rejets et mémoire utilisée par l'indexing pressure.",
+      "text": "Ouvrez **Ingest Nodes** : *Node CPU utilization percent* et le tableau **Write Thread Pool** donnent le CPU, les threads actifs, la queue et les rejets de chaque nœud. **Indexing Pressure** ajoute la mémoire utilisée par l'indexing pressure. Comparez les quatre nœuds hot.",
       "open": [
+        {
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
+        },
         {
           "dashboard": "indexing-pressure",
           "label": "Indexing Pressure"
-        },
-        {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
         }
       ],
       "question": "Où se situe la saturation ?",
