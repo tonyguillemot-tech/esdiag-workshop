@@ -69,20 +69,16 @@
     {
       "id": "s3",
       "title": "Is 99% CPU the real ceiling?",
-      "text": "The cluster runs on Kubernetes. Open **Hosts Overview** and **Node Detail** for es-hot-02 and es-hot-04, and look beyond the CPU percentage.",
+      "text": "The cluster runs on Kubernetes. Open **Hosts Overview** and look at the **Node cgroup throttling** panel (number of times throttled and time throttled, per node). Compare es-hot-02 and es-hot-04 with the other nodes.",
       "open": [
         {
           "dashboard": "hosts-overview",
           "label": "Hosts Overview"
-        },
-        {
-          "dashboard": "node-detail",
-          "label": "Node Detail"
         }
       ],
       "question": "What does the container CPU data tell you?",
       "options": [
-        "The pods are throttled by the cgroup quota during about 41% and 38% of the periods, so they never get their 8 CPU continuously",
+        "es-hot-02 and es-hot-04 are throttled by the cgroup quota far more than the other nodes: at 99% CPU they hit their container limit, they do not get CPU continuously",
         "Yes, 99% CPU is the ceiling: the nodes are simply undersized and need more vCPUs in the same way as any VM",
         "The heap is full and the garbage collector consumes the CPU",
         "Only es-hot-01 and es-hot-03 are throttled; es-hot-02 and es-hot-04 get all their CPU"
@@ -92,9 +88,9 @@
       ],
       "hints": [
         "A container can be slowed down even when the host has free CPU.",
-        "Look at the cgroup statistics: `number_of_times_throttled` against `number_of_elapsed_periods`."
+        "Look at the throttled count and the throttled time of each node."
       ],
-      "explanation": "The CPU is not the real ceiling: the **cgroup throttles es-hot-02 and es-hot-04 for 41% and 38% of the periods** (`number_of_times_throttled` / `number_of_elapsed_periods`). With `node.processors: 8`, the pods do not even get their 8 CPU continuously."
+      "explanation": "The CPU is not the real ceiling: the **cgroup throttles es-hot-02 and es-hot-04** (about 4 periods out of 10: `number_of_times_throttled` vs `number_of_elapsed_periods`), with a throttled count and time far above the other nodes. The pods do not even get their 8 CPU continuously."
     },
     {
       "id": "s4",

@@ -69,20 +69,16 @@
     {
       "id": "s3",
       "title": "Le CPU à 99 % est-il le vrai plafond ?",
-      "text": "Le cluster tourne sur Kubernetes. Ouvrez **Hosts Overview** et **Node Detail** pour es-hot-02 et es-hot-04, et regardez au-delà du pourcentage de CPU.",
+      "text": "Le cluster tourne sur Kubernetes. Ouvrez **Hosts Overview** et regardez le panneau **Node cgroup throttling** (nombre de fois bridé et temps de bridage, par nœud). Comparez es-hot-02 et es-hot-04 aux autres nœuds.",
       "open": [
         {
           "dashboard": "hosts-overview",
           "label": "Hosts Overview"
-        },
-        {
-          "dashboard": "node-detail",
-          "label": "Node Detail"
         }
       ],
       "question": "Que disent les données CPU du conteneur ?",
       "options": [
-        "Les pods sont bridés par le quota cgroup sur environ 41 % et 38 % des périodes : ils n'obtiennent jamais leurs 8 CPU de façon continue",
+        "es-hot-02 et es-hot-04 sont bridés par le quota cgroup bien plus que les autres nœuds : à 99 % de CPU ils touchent la limite de leur conteneur, ils n'obtiennent pas le CPU de façon continue",
         "Oui, 99 % de CPU est le plafond : les nœuds sont simplement sous-dimensionnés et il leur faut plus de vCPU, comme pour n'importe quelle VM",
         "La heap est pleine et le garbage collector consomme le CPU",
         "Seuls es-hot-01 et es-hot-03 sont bridés ; es-hot-02 et es-hot-04 obtiennent tout leur CPU"
@@ -92,9 +88,9 @@
       ],
       "hints": [
         "Un conteneur peut être ralenti même quand l'hôte a du CPU libre.",
-        "Regardez les statistiques cgroup : `number_of_times_throttled` par rapport à `number_of_elapsed_periods`."
+        "Regardez le nombre de fois bridé et le temps de bridage de chaque nœud."
       ],
-      "explanation": "Le CPU n'est pas le vrai plafond : le **cgroup bride es-hot-02 et es-hot-04 sur 41 % et 38 % des périodes** (`number_of_times_throttled` / `number_of_elapsed_periods`). Avec `node.processors: 8`, les pods n'obtiennent même pas leurs 8 CPU de façon continue."
+      "explanation": "Le CPU n'est pas le vrai plafond : le **cgroup bride es-hot-02 et es-hot-04** (environ 4 périodes sur 10 : `number_of_times_throttled` rapporté à `number_of_elapsed_periods`), avec un nombre et un temps de bridage très supérieurs aux autres nœuds. Les pods n'obtiennent même pas leurs 8 CPU de façon continue."
     },
     {
       "id": "s4",
