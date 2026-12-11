@@ -7,42 +7,42 @@
   "steps": [
     {
       "id": "s1",
-      "title": "How many rollovers?",
-      "text": "Open **Lifecycle Overview** and **Data Stream Detail** for the `logs-kubernetes.container_logs-prod` data stream. Look at its generation and its backing indices.",
+      "title": "How often does it roll over?",
+      "text": "Open **Data Stream Detail** and select the `logs-kubernetes.container_logs-prod` data stream. Look at the **Generation**, the **Age by backing index** chart and the **Since Rollover** column (how long each backing index was the write index).",
       "open": [
-        {
-          "dashboard": "lifecycle-overview",
-          "label": "Lifecycle Overview"
-        },
         {
           "dashboard": "data-stream-detail",
           "label": "Data Stream Detail"
+        },
+        {
+          "dashboard": "lifecycle-overview",
+          "label": "Lifecycle Overview"
         }
       ],
-      "question": "How many rollovers occurred over the last 24 hours?",
+      "question": "How often does this data stream roll over?",
       "options": [
-        "1, as expected with a daily rollover",
-        "4",
-        "17, about one every 76 minutes",
-        "48, one every 30 minutes"
+        "About once a day, as expected with a daily rollover",
+        "About every 4 hours",
+        "About every 76 minutes (between 72 and 94 minutes)",
+        "About every 30 minutes"
       ],
       "correct": [
         2
       ],
       "hints": [
-        "Compare the data stream generation with its age.",
-        "Count the backing indices created over 7 days and the creation times of the latest ones."
+        "Look at the time between two consecutive backing indices in **Since Rollover**.",
+        "Compare the data stream generation with the number of backing indices created over the last 7 days."
       ],
-      "explanation": "**17 rollovers in 24 hours**, about one every 76 minutes (between 72 and 94 minutes). The data stream is at **generation 1,534** and has **133 backing indices over 7 days**."
+      "explanation": "**One rollover about every 76 minutes** (between 72 and 94 minutes), i.e. about 17 per day, instead of the 1 per day expected. The data stream is at **generation 1,534** and has **133 backing indices over 7 days**."
     },
     {
       "id": "s2",
       "title": "What triggers them?",
-      "text": "Look at the ILM policy `logs-k8s-prod` and at the size and shard count of the latest backing indices. Use **Lifecycle Overview** and **Index Settings Overview**.",
+      "text": "Stay in **Data Stream Detail** and look at the **rollover thresholds** (`max_age`, `max_docs`…), the **Primary Store** size of each backing index (how big it was when it rolled over) and the number of **Primary Shards**.",
       "open": [
         {
-          "dashboard": "lifecycle-overview",
-          "label": "Lifecycle Overview"
+          "dashboard": "data-stream-detail",
+          "label": "Data Stream Detail"
         },
         {
           "dashboard": "index-settings-overview",
@@ -52,7 +52,7 @@
       "question": "Which condition triggers the rollovers?",
       "options": [
         "`max_age: 1d`: the indices are rolled over every day",
-        "`max_primary_shard_size: 30gb`: the single primary shard reaches the cap in about 75 minutes",
+        "A size cap: each backing index rolls over when its single primary reaches about 30 GB, after about 75 minutes",
         "A script or an operator triggering manual rollovers",
         "A `max_docs` condition set too low in the policy"
       ],
@@ -60,9 +60,10 @@
         1
       ],
       "hints": [
-        "The rollovers are far more frequent than `max_age` would allow, so something else triggers them."
+        "The age of each backing index is far below `max_age`, so something else triggers the rollover.",
+        "Look at the Primary Store size of the backing indices right at rollover: it is almost always the same."
       ],
-      "explanation": "The policy rolls over at `max_primary_shard_size: 30gb` or `max_age: 1d`, and the data stream has **1 primary**. Each generation reaches about 28-30 GB in 75 minutes, i.e. about **650 GB per day** on a single shard, so the size cap fires long before the age."
+      "explanation": "Each backing index is rolled over when it reaches **about 28-30 GB**, with only **1 primary**: this is the `max_primary_shard_size: 30gb` condition of the ILM policy `logs-k8s-prod` (the dashboard shows the size at rollover, the setting itself is in the policy). That is about **650 GB per day** on a single shard, so the size cap fires long before `max_age: 1d` (which is never reached)."
     },
     {
       "id": "s3",
