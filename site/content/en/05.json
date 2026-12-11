@@ -95,15 +95,15 @@
     {
       "id": "s4",
       "title": "Why RED and not just yellow?",
-      "text": "Open the **Elasticsearch Cluster Report** and **Allocation Overview**. Look at the unassigned shards and at the newest `app-transactions` index.",
+      "text": "A missing replica makes a cluster yellow, a missing primary makes it red. No dashboard displays the cluster health report, but ESDiag stores it. Click **Discover (ES|QL)**: the query below lists the indicators in red, with their symptom, the diagnosed cause and the affected indices. **Allocation Overview** shows the disk usage of the nodes mentioned in the cause.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "allocation-overview",
           "label": "Allocation Overview"
-        },
-        {
-          "dashboard": "elasticsearch-cluster-report",
-          "label": "Elasticsearch Cluster Report"
         }
       ],
       "question": "Why is the cluster RED?",
@@ -117,10 +117,11 @@
         3
       ],
       "hints": [
-        "Yellow means replicas are missing; red means something else is missing.",
-        "Look at the newest index created by the last rollover."
+        "Read the `health.symptom` of `shards_availability`: are the unavailable shards primaries or replicas?",
+        "Read `health.diagnosis.cause` and the affected index: why can't its shards be allocated?"
       ],
-      "explanation": "The rollover created the new write index **`app-transactions-000010`**, and the **primary of its shard 1 is unassigned** because the only allowed nodes are over the high watermark. A missing primary means RED, with **3 unassigned shards**. The health report shows `disk` and `shards_availability` in red, with a diagnostic citing the `include._name` filter. The read-only block is the reason for the **15,544 `write` rejections**."
+      "explanation": "The health report shows **`shards_availability` in red**: *1 unavailable primary shard, 2 unavailable replica shards*, on the newest write index **`app-transactions-000010`**, created by the rollover. The diagnosed cause: the only nodes allowed by the index allocation filter (`include._name`) are **above the high disk watermark**, so the primary cannot be assigned anywhere. A missing primary means **RED**. The `disk` indicator is red too (indices with a read-only block, nodes over the high watermark and the flood stage): the read-only block is what makes the application's writes fail.",
+      "query": "FROM health-indicator-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.indices\n| SORT health.indicator"
     },
     {
       "id": "s5",

@@ -95,15 +95,15 @@
     {
       "id": "s4",
       "title": "Pourquoi rouge et pas seulement jaune ?",
-      "text": "Ouvrez l'**Elasticsearch Cluster Report** et **Allocation Overview**. Regardez les shards non assignés et l'index `app-transactions` le plus récent.",
+      "text": "Un replica manquant rend le cluster jaune, un primary manquant le rend rouge. Aucun dashboard n'affiche le health report du cluster, mais ESDiag le stocke. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous liste les indicateurs en rouge, avec leur symptôme, la cause diagnostiquée et les index concernés. **Allocation Overview** montre l'usage disque des nœuds mentionnés dans la cause.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "allocation-overview",
           "label": "Allocation Overview"
-        },
-        {
-          "dashboard": "elasticsearch-cluster-report",
-          "label": "Elasticsearch Cluster Report"
         }
       ],
       "question": "Pourquoi le cluster est-il rouge ?",
@@ -117,10 +117,11 @@
         3
       ],
       "hints": [
-        "Jaune signifie qu'il manque des réplicas ; rouge, qu'il manque autre chose.",
-        "Regardez l'index le plus récent, créé par le dernier rollover."
+        "Lisez le `health.symptom` de `shards_availability` : les shards indisponibles sont-ils des primaries ou des replicas ?",
+        "Lisez `health.diagnosis.cause` et l'index concerné : pourquoi ses shards ne peuvent-ils pas être alloués ?"
       ],
-      "explanation": "Le rollover a créé le nouveau write index **`app-transactions-000010`**, et le **primary de son shard 1 est non assigné** car les seuls nœuds autorisés dépassent le high watermark. Un primary manquant donne un cluster RED, avec **3 shards non assignés**. Le health report montre `disk` et `shards_availability` en rouge, avec un diagnostic qui cite le filtre `include._name`. Le bloc read-only explique les **15 544 rejets `write`**."
+      "explanation": "Le health report montre **`shards_availability` en rouge** : *1 primary et 2 replicas indisponibles*, sur le nouvel index d'écriture **`app-transactions-000010`**, créé par le rollover. La cause diagnostiquée : les seuls nœuds autorisés par le filtre d'allocation de l'index (`include._name`) sont **au-dessus du high watermark disque**, donc le primary ne peut être assigné nulle part. Un primary manquant signifie **RED**. L'indicateur `disk` est rouge aussi (index avec un bloc read-only, nœuds au-dessus du high watermark et du flood stage) : c'est le bloc read-only qui fait échouer les écritures de l'application.",
+      "query": "FROM health-indicator-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.indices\n| SORT health.indicator"
     },
     {
       "id": "s5",
