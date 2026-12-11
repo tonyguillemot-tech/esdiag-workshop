@@ -8,15 +8,11 @@
     {
       "id": "s1",
       "title": "La recherche consomme-t-elle vraiment le CPU ?",
-      "text": "Ouvrez **Nodes Summary** et **Node Detail**. Regardez le CPU et la charge des 5 nœuds hot/content, puis les hot threads d'un nœud chargé et le poids de chaque thread `[search]`.",
+      "text": "Ouvrez **Nodes Summary** : les panneaux **CPU Percent** et **System Load Percent** montrent la charge des 5 nœuds hot/content. Regardez ensuite les hot threads : ESDiag ne les importe pas dans Kibana, ils ne sont que dans le bundle (`nodes_hot_threads.txt`). Ouvrez l'onglet **Terminal** et lancez la commande ci-dessous : pour chaque nœud, elle liste les threads les plus actifs et la part d'**un cœur CPU** que chacun a utilisée pendant l'échantillon.",
       "open": [
         {
           "dashboard": "nodes-summary",
           "label": "Nodes Summary"
-        },
-        {
-          "dashboard": "node-detail",
-          "label": "Node Detail"
         }
       ],
       "question": "Que disent les hot threads à propos du CPU ?",
@@ -30,10 +26,11 @@
         1
       ],
       "hints": [
-        "Additionnez ce que montrent les hot threads et comparez au CPU total du nœud.",
-        "Regardez le pourcentage de chaque thread `[search]` dans les hot threads."
+        "Le pourcentage d'un hot thread est la part d'un cœur utilisée par ce thread. Additionnez les threads `[search]` d'un nœud et comparez à une machine de 32 vCPU à 90 %.",
+        "Si les threads `[search]` consommaient l'essentiel du CPU, vous en verriez beaucoup proches de 100 %."
       ],
-      "explanation": "Le CPU est à **88-97 % avec une charge d'environ 30**, mais les threads `[search]` ne pèsent que **6 à 11 % chacun**. Le CPU manquant est consommé hors des threads Java applicatifs : **par le garbage collector**."
+      "explanation": "Les nœuds sont à **88-97 % de CPU avec un load d'environ 30**, mais chaque nœud ne montre que 3 threads `[search]` à **6 à 11 % d'un cœur** : ensemble, moins d'un demi-cœur sur 32. Presque tout le CPU est consommé hors des threads Java applicatifs échantillonnés par les hot threads : **par le garbage collector**, comme le montre l'étape suivante.",
+      "query": "python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.read([n for n in z.namelist() if n.endswith(\"nodes_hot_threads.txt\")][0]).decode())' \\\n    /workspace/workshop/bundles/atelier-esdiag-06.zip \\\n  | grep -E '^::: |cpu usage by thread' \\\n  | sed -E 's/^::: \\{([^}]*)\\}.*/== \\1/; s/ *\\[cpu=.*by thread / /'"
     },
     {
       "id": "s2",

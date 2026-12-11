@@ -8,15 +8,11 @@
     {
       "id": "s1",
       "title": "Is search really burning the CPU?",
-      "text": "Open **Nodes Summary** and **Node Detail**. Check the CPU and load of the 5 hot/content nodes, then the hot threads of a busy node and how much each `[search]` thread weighs.",
+      "text": "Open **Nodes Summary**: the **CPU Percent** and **System Load Percent** panels show how busy the 5 hot/content nodes are. Then look at the hot threads: ESDiag does not import them into Kibana, they are only in the bundle (`nodes_hot_threads.txt`). Open the **Terminal** tab and run the command below: for each node it lists the busiest threads and the share of **one CPU core** each of them used during the sample.",
       "open": [
         {
           "dashboard": "nodes-summary",
           "label": "Nodes Summary"
-        },
-        {
-          "dashboard": "node-detail",
-          "label": "Node Detail"
         }
       ],
       "question": "What do the hot threads tell you about the CPU?",
@@ -30,10 +26,11 @@
         1
       ],
       "hints": [
-        "Add up what the hot threads show and compare to the total CPU of the node.",
-        "Look at the percentage of each `[search]` thread in the hot threads."
+        "The percentage of a hot thread is the share of one core used by that thread. Add up the `[search]` threads of a node and compare with a 32-vCPU machine at 90%.",
+        "If the `[search]` threads used most of the CPU, you would see many of them close to 100%."
       ],
-      "explanation": "CPU is at **88-97% with a load around 30**, but the `[search]` threads weigh only **6 to 11% each**. The missing CPU is consumed outside the application Java threads: **by the garbage collector**."
+      "explanation": "The nodes are at **88-97% CPU with a load around 30**, yet each node shows only 3 `[search]` threads at **6 to 11% of one core**: together, less than half a core out of 32. Almost all the CPU is consumed outside the application Java threads that hot threads samples: **by the garbage collector**, as the next step shows.",
+      "query": "python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.read([n for n in z.namelist() if n.endswith(\"nodes_hot_threads.txt\")][0]).decode())' \\\n    /workspace/workshop/bundles/atelier-esdiag-06.zip \\\n  | grep -E '^::: |cpu usage by thread' \\\n  | sed -E 's/^::: \\{([^}]*)\\}.*/== \\1/; s/ *\\[cpu=.*by thread / /'"
     },
     {
       "id": "s2",
