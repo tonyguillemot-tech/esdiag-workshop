@@ -100,16 +100,19 @@
     {
       "id": "s4",
       "title": "Quels réglages d'index pénalisent ?",
-      "text": "Ouvrez d'abord **Index Detail** et sélectionnez l'index d'écriture qui prend l'essentiel du temps d'indexation (`.ds-logs-loadtest.events-perf-…-000001`) : les graphiques **Shard write workload distribution** et **Write time per shard** montrent comment ses écritures se répartissent sur ses shards. Ouvrez ensuite **Index Settings Overview**, centré sur cet index : le tableau **Newest 20 indices** affiche ses **number_of_shards**, **number_of_replicas** et **refresh_interval**.",
+      "text": "Trouvez d'abord l'index qui prend l'essentiel du temps d'indexation : dans **Index Operations Overview**, le graphique **Shard indexing time by node** ventile le temps d'indexation par index. Ouvrez ensuite **Index Detail** et sélectionnez cet index dans le contrôle `index.name` : regardez son nombre de shards, sa taille et la répartition de sa charge d'écriture sur ses shards. Ouvrez enfin **Index Settings Overview**, tapez `index.name : \"<cet index>\"` dans la barre de recherche et lisez le graphique **Refresh**.",
       "open": [
+        {
+          "dashboard": "index-operations-overview",
+          "label": "Index Operations Overview"
+        },
         {
           "dashboard": "index-detail",
           "label": "Index Detail"
         },
         {
           "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview",
-          "query": "index.name:.ds-logs-loadtest.events-perf*"
+          "label": "Index Settings Overview"
         }
       ],
       "question": "Quelle combinaison décrit cet index ?",
@@ -123,8 +126,8 @@
         2
       ],
       "hints": [
-        "Dans **Index Detail**, comptez les shards de l'index et regardez comment la charge d'écriture s'y répartit.",
-        "Dans **Index Settings Overview**, lisez les colonnes `number_of_shards`, `number_of_replicas` et `refresh_interval` du tableau."
+        "Dans **Shard indexing time by node**, un index prend bien plus de temps que tous les autres : c'est celui-là qu'il faut examiner.",
+        "Le graphique **Refresh** d'Index Settings Overview affiche le `refresh_interval` des index qui correspondent à la barre de recherche."
       ],
       "explanation": "L'index a **1 primary** (88 Go) et absorbe environ **86 %** du temps d'indexation, avec le **`refresh_interval: 1s`** par défaut : un refresh par seconde, coûteux pour un chargement massif. Toute la charge d'écriture retombe sur un shard (et son replica), donc sur deux nœuds. Dans les réglages et statistiques bruts (hors dashboards), on trouve aussi `translog.durability: request`, un `default_pipeline` et `is_throttled: true` : les merges prennent du retard (environ 120 segments, 4 merges en cours) et Elasticsearch bride l'indexation."
     },
