@@ -66,31 +66,34 @@
     {
       "id": "s3",
       "title": "Is storage efficient?",
-      "text": "Open **Daily Indexing Overview** and **Index Settings Overview** and look at the average size of a document on disk, and at the storage mode and mapping of the backing indices.",
+      "text": "This data stream writes about 500 GB per day, so its storage format matters. In **Index Settings Overview** (focused on this data stream), look at the **Store Configuration** chart: it shows, from the inside out, the index **mode**, the **source** and the **codec**, the three settings with the most impact on storage efficiency. **Data Stream Detail** also shows the **Mode** and **Store Config** of each backing index.",
       "open": [
         {
-          "dashboard": "daily-indexing-overview",
-          "label": "Daily Indexing Overview"
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview",
+          "query": "index.data_stream.name:\"logs-kubernetes.container_logs-prod\""
         },
         {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
+          "dashboard": "data-stream-detail",
+          "label": "Data Stream Detail",
+          "query": "index.ilm.phase:hot"
         }
       ],
-      "question": "What do you find?",
+      "question": "What does the store configuration tell you?",
       "options": [
-        "About 200 bytes per document: storage is efficient",
-        "About 1.5 KB per document, in `standard` mode (stored `_source`, default codec), with a dynamic mapping carrying about 330 `kubernetes.labels.*` / `annotations.*` fields",
-        "About 1.5 KB per document, only because every index has 2 replicas",
-        "About 1.5 KB per document, with `index.mode: logsdb` and synthetic source already enabled"
+        "The indices use `logsdb` mode with synthetic source: storage is already optimized",
+        "The indices use the `best_compression` codec: nothing more to gain",
+        "The indices use the `standard` mode, with the source stored as is and the `default` codec: none of the storage optimizations is enabled",
+        "The store configuration is mixed: half of the data is optimized"
       ],
       "correct": [
-        1
+        2
       ],
       "hints": [
-        "Divide the size on disk by the number of documents, then check the storage mode."
+        "Read the three rings of the chart from the inside out: mode, source, codec.",
+        "Check the **Mode** and **Store Config** columns of the backing indices in Data Stream Detail."
       ],
-      "explanation": "About **1.5 KB per document** on disk, in `standard` mode (stored `_source`, `default` codec): neither LogsDB nor synthetic source. The mapping is dynamic, with about **330** `kubernetes.labels.*` / `annotations.*` fields (the field limit was raised to 5,000)."
+      "explanation": "All the backing indices of the data stream share the same configuration: **`standard` mode, stored `_source` and `default` codec**. None of the storage optimizations is on: no **LogsDB** (index sorting and synthetic source) and no `best_compression`. For a log data stream writing about 500 GB per day, that is a lot of storage left on the table."
     },
     {
       "id": "s4",
