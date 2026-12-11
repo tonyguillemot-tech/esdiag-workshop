@@ -39,7 +39,7 @@
     {
       "id": "s2",
       "title": "Qu'est-ce qui écrit d'autre dans le dépôt ?",
-      "text": "Ouvrez **Discover** dans Kibana (mode ES|QL) et lancez la requête ci-dessous en remplaçant `<ID>` par le `diagnostic.id` affiché dans **Diagnostic List** : `FROM logs-snapshot-esdiag* | WHERE diagnostic.id == \"<ID>\" | EVAL type = CASE(STARTS_WITH(snapshot.name, \"nightly-full\"), \"SLM\", \"ILM searchable snapshot\") | STATS snapshots = COUNT(*), plus_ancien = MIN(snapshot.date), plus_recent = MAX(snapshot.date) BY type`. Adaptez-la si un nom de champ diffère sur votre instance, puis comparez les deux types.",
+      "text": "ILM n'est pas le seul à écrire dans le dépôt `s3-prod-snapshots`. Aucun dashboard ne liste les snapshots, mais ESDiag les importe. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous sépare les snapshots en deux familles, les snapshots `nightly-full-*` et les autres, avec leur nombre, leurs dates la plus ancienne et la plus récente, et le nombre moyen d'index par snapshot.",
       "question": "À quoi ressemble la seconde famille de snapshots ?",
       "options": [
         "Environ 250 snapshots, tous pris dans les 90 derniers jours",
@@ -51,10 +51,17 @@
         3
       ],
       "hints": [
-        "Regardez la date la plus ancienne de chaque type et comparez-la à la rétention métier de 90 jours.",
-        "Un type a beaucoup plus de snapshots que l'autre et remonte bien plus loin dans le temps."
+        "Comparez les dates `oldest` et `newest` de la famille `nightly-full` : quelle période couvre-t-elle ?",
+        "Regardez `avg_indices_per_snapshot` : un snapshot `nightly-full` contient-il un index, ou tout le cluster ?"
       ],
-      "explanation": "La politique SLM `nightly-full-cluster` compte **730 snapshots du 4 décembre 2024 à hier**, avec environ 277 index chacun. Sa configuration : `indices: [\"*\"]`, `include_global_state: true`, dans **le même dépôt**, avec `expire_after: 730d` et `max_count: 1000`. `slm_stats` indique 746 snapshots pris et seulement **16 supprimés**."
+      "explanation": "La politique SLM `nightly-full-cluster` compte **730 snapshots du 4 décembre 2024 à hier**, avec environ 277 index chacun. Sa configuration : `indices: [\"*\"]`, `include_global_state: true`, dans **le même dépôt**, avec `expire_after: 730d` et `max_count: 1000`. `slm_stats` indique 746 snapshots pris et seulement **16 supprimés**.",
+      "query": "FROM logs-snapshot-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\"\n| EVAL type = CASE(STARTS_WITH(snapshot.name, \"nightly-full\"), \"nightly-full (SLM)\", \"other (ILM searchable snapshots)\"),\n       indices = MV_COUNT(snapshot.indices)\n| STATS snapshots = COUNT(*), oldest = MIN(snapshot.date), newest = MAX(snapshot.date),\n        avg_indices_per_snapshot = ROUND(AVG(indices)) BY type",
+      "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        }
+      ]
     },
     {
       "id": "s3",
