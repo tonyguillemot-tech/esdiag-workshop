@@ -8,8 +8,12 @@
     {
       "id": "s1",
       "title": "What does ILM do?",
-      "text": "Open **Lifecycle Overview** and read the `logs-secops` policy: its phases, its actions and the indices it currently manages.",
+      "text": "The dashboards show where the indices are in their lifecycle, not the content of an ILM policy. Click **Discover (ES|QL)**: the query below reads the `logs-secops` policy that ESDiag imported, phase by phase (rollover, frozen, delete). Then open **Lifecycle Overview**: **Index Count by Phase** shows how many indices this lifecycle currently keeps in each phase.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "lifecycle-overview",
           "label": "Lifecycle Overview"
@@ -26,10 +30,11 @@
         1
       ],
       "hints": [
-        "Compare the number of mounted indices with the number of ILM snapshots.",
-        "Check the options of the `delete` action, in particular what happens to the snapshot."
+        "Read the `frozen` columns: which action, after how long, and in which repository?",
+        "Read the `delete` columns: after how long, and what happens to the searchable snapshot (`delete_searchable_snapshot`)?"
       ],
-      "explanation": "ILM is correct: daily rollover, **frozen at 7 days** via `searchable_snapshot` in `s3-prod-snapshots`, **deletion at 90 days** with `delete_searchable_snapshot: true`. There are **249 mounted `partial-*` indices and 249 ILM snapshots**, so ILM is not the source of the overrun."
+      "explanation": "ILM is correct: daily rollover (`max_age: 1d`), **frozen at 7 days** via `searchable_snapshot` in `s3-prod-snapshots`, **deletion at 90 days** with `delete_searchable_snapshot: true`, so the snapshot goes away with the index. Lifecycle Overview shows the mounted indices in the frozen phase: ILM is not the source of the overrun.",
+      "query": "FROM settings-ilm-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND ilm.name == \"logs-secops\"\n| KEEP ilm.name, ilm.policy.phases.hot.actions.rollover.max_age,\n       ilm.policy.phases.frozen.*, ilm.policy.phases.delete.*"
     },
     {
       "id": "s2",

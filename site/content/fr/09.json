@@ -8,8 +8,12 @@
     {
       "id": "s1",
       "title": "Que fait ILM ?",
-      "text": "Ouvrez **Lifecycle Overview** et lisez la politique `logs-secops` : ses phases, ses actions et les index qu'elle gère actuellement.",
+      "text": "Les dashboards montrent où en sont les index dans leur cycle de vie, pas le contenu d'une politique ILM. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous lit la politique `logs-secops` importée par ESDiag, phase par phase (rollover, frozen, delete). Ouvrez ensuite **Lifecycle Overview** : **Index Count by Phase** montre combien d'index ce cycle de vie garde actuellement dans chaque phase.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "lifecycle-overview",
           "label": "Lifecycle Overview"
@@ -26,10 +30,11 @@
         1
       ],
       "hints": [
-        "Comparez le nombre d'index montés avec le nombre de snapshots ILM.",
-        "Vérifiez les options de l'action `delete`, notamment ce qu'il advient du snapshot."
+        "Lisez les colonnes `frozen` : quelle action, au bout de combien de temps, et dans quel dépôt ?",
+        "Lisez les colonnes `delete` : au bout de combien de temps, et que devient le searchable snapshot (`delete_searchable_snapshot`) ?"
       ],
-      "explanation": "ILM est correct : rollover quotidien, **frozen à 7 jours** via `searchable_snapshot` dans `s3-prod-snapshots`, **suppression à 90 jours** avec `delete_searchable_snapshot: true`. On compte **249 index `partial-*` montés et 249 snapshots ILM** : ILM n'est pas la source du surcoût."
+      "explanation": "ILM est correct : rollover quotidien (`max_age: 1d`), **frozen à 7 jours** via `searchable_snapshot` dans `s3-prod-snapshots`, **suppression à 90 jours** avec `delete_searchable_snapshot: true`, donc le snapshot disparaît avec l'index. Lifecycle Overview montre les index montés en phase frozen : ILM n'est pas la source du surcoût.",
+      "query": "FROM settings-ilm-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND ilm.name == \"logs-secops\"\n| KEEP ilm.name, ilm.policy.phases.hot.actions.rollover.max_age,\n       ilm.policy.phases.frozen.*, ilm.policy.phases.delete.*"
     },
     {
       "id": "s2",
