@@ -45,6 +45,35 @@
   $('#sidetoggle').addEventListener('click', () => setSide(!document.body.classList.contains('side-collapsed')));
 
   $('#kclose').addEventListener('click', () => $('#kpane').classList.remove('on'));
+
+  // Splitter: drag to resize the steps column against the Kibana pane (width kept in localStorage),
+  // double-click to go back to the default layout.
+  (() => {
+    const sp = $('#ksplit'), main = $('#main'), KEY = 'esdiag-main-width';
+    const apply = (w) => { main.style.flex = `0 0 ${w}px`; main.style.maxWidth = 'none'; };
+    const clamp = (w) => {
+      const side = $('#side').getBoundingClientRect().width;
+      return Math.max(320, Math.min(w, window.innerWidth - side - 360));
+    };
+    const saved = Number(localStorage.getItem(KEY));
+    if (saved) apply(clamp(saved));
+    let x0 = 0, w0 = 0;
+    sp.addEventListener('pointerdown', (e) => {
+      x0 = e.clientX; w0 = main.getBoundingClientRect().width;
+      sp.setPointerCapture(e.pointerId); document.body.classList.add('dragging'); e.preventDefault();
+    });
+    sp.addEventListener('pointermove', (e) => {
+      if (document.body.classList.contains('dragging')) apply(clamp(w0 + e.clientX - x0));
+    });
+    const stop = () => {
+      if (!document.body.classList.contains('dragging')) return;
+      document.body.classList.remove('dragging');
+      localStorage.setItem(KEY, Math.round(main.getBoundingClientRect().width));
+    };
+    sp.addEventListener('pointerup', stop);
+    sp.addEventListener('pointercancel', stop);
+    sp.addEventListener('dblclick', () => { main.style.flex = ''; main.style.maxWidth = ''; localStorage.removeItem(KEY); });
+  })();
   let kLoaded = null; // scenario whose short link is currently loaded in the pane
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
