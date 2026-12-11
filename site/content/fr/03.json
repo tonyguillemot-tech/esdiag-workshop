@@ -8,7 +8,7 @@
     {
       "id": "s1",
       "title": "À quelle fréquence a lieu le rollover ?",
-      "text": "Ouvrez **Data Stream Detail** (le data stream `logs-kubernetes.container_logs-prod` est déjà sélectionné). Regardez les tuiles du haut (**Backing Indices**, **Generation**) et le graphique **Write phase duration by backing index** : il montre combien de temps chaque backing index a reçu des écritures avant le rollover suivant.",
+      "text": "Ouvrez **Data Stream Detail** (le data stream `logs-kubernetes.container_logs-prod` est déjà sélectionné). Regardez le graphique **Write phase duration by backing index** : chaque barre est le temps pendant lequel un backing index a reçu des écritures avant le rollover suivant.",
       "open": [
         {
           "dashboard": "data-stream-detail",
@@ -26,10 +26,10 @@
         2
       ],
       "hints": [
-        "Dans **Write phase duration by backing index**, lisez la longueur des barres : c'est le temps entre deux rollovers.",
+        "Lisez la longueur des barres dans **Write phase duration by backing index** : c'est le temps entre deux rollovers.",
         "La colonne **Write Phase** du tableau *Lifecycle and rollover thresholds* donne la même valeur pour chaque backing index."
       ],
-      "explanation": "**Un rollover environ toutes les 76 minutes** (la phase d'écriture dure entre 1,2 et 1,5 heure, soit 72 à 94 minutes), environ 17 par jour au lieu d'1 attendu. Les tuiles montrent la **génération 1 534** et **133 backing indices sur 7 jours**."
+      "explanation": "**Un rollover environ toutes les 76 minutes** : la phase d'écriture dure entre 1,2 et 1,5 heure (72 à 94 minutes), soit environ 17 rollovers par jour au lieu d'1 attendu avec un rollover quotidien."
     },
     {
       "id": "s2",
