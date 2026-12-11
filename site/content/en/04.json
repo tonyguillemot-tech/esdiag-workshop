@@ -34,15 +34,15 @@
     {
       "id": "s2",
       "title": "Balanced or not?",
-      "text": "Open **Allocation Overview** and **Nodes Summary**. Compare the four hot nodes: number of shards, disk usage and CPU.",
+      "text": "Open **Allocation Overview** to compare the number of shards and the disk usage of the four hot nodes, then **Ingest Nodes Overview** for the **CPU utilization** of each node.",
       "open": [
         {
           "dashboard": "allocation-overview",
           "label": "Allocation Overview"
         },
         {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
         }
       ],
       "question": "How are shards, disk and CPU distributed across the hot nodes?",

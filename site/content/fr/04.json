@@ -34,15 +34,15 @@
     {
       "id": "s2",
       "title": "Équilibré ou non ?",
-      "text": "Ouvrez **Allocation Overview** et **Nodes Summary**. Comparez les quatre nœuds hot : nombre de shards, usage disque et CPU.",
+      "text": "Ouvrez **Allocation Overview** pour comparer le nombre de shards et l'usage disque des quatre nœuds hot, puis **Ingest Nodes Overview** pour l'**utilisation CPU** de chaque nœud.",
       "open": [
         {
           "dashboard": "allocation-overview",
           "label": "Allocation Overview"
         },
         {
-          "dashboard": "nodes-summary",
-          "label": "Nodes Summary"
+          "dashboard": "ingest-nodes-overview",
+          "label": "Ingest Nodes Overview"
         }
       ],
       "question": "Comment shards, disque et CPU sont-ils répartis entre les nœuds hot ?",
