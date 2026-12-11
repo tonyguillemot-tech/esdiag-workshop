@@ -99,7 +99,7 @@
     {
       "id": "s4",
       "title": "Which index settings hurt?",
-      "text": "Open **Index Settings Overview** and **Index Detail** for the write index that takes most of the indexing time (`.ds-logs-loadtest.events-perf-…-000001`). Check its settings, its shards and its state.",
+      "text": "Open **Index Settings Overview** (shards, replicas, refresh interval of the index) and **Index Detail** (shard write workload, segments, store size) for the write index that takes most of the indexing time (`.ds-logs-loadtest.events-perf-…-000001`).",
       "open": [
         {
           "dashboard": "index-settings-overview",
@@ -112,19 +112,19 @@
       ],
       "question": "Which combination describes this index?",
       "options": [
-        "`number_of_replicas: 0`, `refresh_interval: -1` and `translog.durability: async`: already tuned for bulk loading",
-        "6 primary shards, but `refresh_interval: 1s`, and it is not throttled",
-        "1 primary shard, `refresh_interval: 1s`, `translog.durability: request`, a `default_pipeline`, and `is_throttled: true`",
-        "1 primary shard and default settings, but 4 merges in progress are the only anomaly"
+        "`number_of_replicas: 0` and `refresh_interval: -1`: already tuned for bulk loading",
+        "6 primary shards with a `refresh_interval` of 30s, load evenly spread over the hot nodes",
+        "1 primary shard (88 GB) with the default `refresh_interval: 1s`, and all the write workload of the index on that single shard",
+        "3 primary shards, data evenly spread over three nodes, and nothing unusual in the settings"
       ],
       "correct": [
         2
       ],
       "hints": [
-        "Think about what a bulk load needs: few refreshes, little synchronous work.",
-        "Check `refresh_interval`, `translog.durability`, `default_pipeline` and `is_throttled`."
+        "Think about what a bulk load needs: several shards to spread the writes and few refreshes.",
+        "Index Settings Overview shows `number_of_shards`, replicas and `refresh_interval`; Index Detail shows the write workload per shard."
       ],
-      "explanation": "The index has **1 primary** (88 GB) and takes about **86%** of the indexing time. Its settings are expensive for a bulk load: `refresh_interval: 1s`, `translog.durability: request` and a `default_pipeline`. Merges fall behind (61 segments, 4 merges running, 2.5 M uncommitted translog operations), hence `is_throttled: true` and about 2 h of `throttle_time`."
+      "explanation": "The index has **1 primary** (88 GB) and takes about **86%** of the indexing time, with the default **`refresh_interval: 1s`**: a refresh every second, which is expensive for a bulk load. All the write workload falls on one shard (and its replica), so on two nodes. In the raw settings and stats (outside the dashboards) you would also find `translog.durability: request`, a `default_pipeline` and `is_throttled: true`: merges fall behind (about 120 segments, 4 merges running) and Elasticsearch throttles indexing."
     },
     {
       "id": "s5",

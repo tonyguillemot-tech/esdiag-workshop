@@ -99,7 +99,7 @@
     {
       "id": "s4",
       "title": "Quels réglages d'index pénalisent ?",
-      "text": "Ouvrez **Index Settings Overview** et **Index Detail** pour le write index qui absorbe l'essentiel du temps d'indexation (`.ds-logs-loadtest.events-perf-…-000001`). Regardez ses réglages, ses shards et son état.",
+      "text": "Ouvrez **Index Settings Overview** (shards, replicas, refresh interval de l'index) et **Index Detail** (charge d'écriture par shard, segments, taille) pour l'index d'écriture qui absorbe l'essentiel du temps d'indexation (`.ds-logs-loadtest.events-perf-…-000001`).",
       "open": [
         {
           "dashboard": "index-settings-overview",
@@ -112,19 +112,19 @@
       ],
       "question": "Quelle combinaison décrit cet index ?",
       "options": [
-        "`number_of_replicas: 0`, `refresh_interval: -1` et `translog.durability: async` : déjà réglé pour un chargement massif",
-        "6 primaires, mais `refresh_interval: 1s`, et il n'est pas bridé",
-        "1 primary, `refresh_interval: 1s`, `translog.durability: request`, un `default_pipeline`, et `is_throttled: true`",
-        "1 primary et des réglages par défaut, mais 4 merges en cours sont la seule anomalie"
+        "`number_of_replicas: 0` et `refresh_interval: -1` : déjà réglé pour un chargement massif",
+        "6 primary shards avec un `refresh_interval` de 30 s, charge répartie sur les nœuds hot",
+        "1 primary shard (88 Go) avec le `refresh_interval: 1s` par défaut, et toute la charge d'écriture de l'index sur ce seul shard",
+        "3 primary shards, données réparties sur trois nœuds, et rien d'anormal dans les réglages"
       ],
       "correct": [
         2
       ],
       "hints": [
-        "Pensez à ce dont un chargement massif a besoin : peu de refreshs, peu de travail synchrone.",
-        "Vérifiez `refresh_interval`, `translog.durability`, `default_pipeline` et `is_throttled`."
+        "Pensez à ce qu'il faut pour un chargement massif : plusieurs shards pour répartir les écritures et peu de refresh.",
+        "Index Settings Overview montre `number_of_shards`, les replicas et le `refresh_interval` ; Index Detail montre la charge d'écriture par shard."
       ],
-      "explanation": "L'index a **1 primary** (88 Go) et absorbe environ **86 %** du temps d'indexation. Ses réglages sont coûteux pour un chargement massif : `refresh_interval: 1s`, `translog.durability: request` et un `default_pipeline`. Les merges prennent du retard (61 segments, 4 merges en cours, 2,5 M d'opérations non commitées dans le translog), d'où `is_throttled: true` et environ 2 h de `throttle_time`."
+      "explanation": "L'index a **1 primary** (88 Go) et absorbe environ **86 %** du temps d'indexation, avec le **`refresh_interval: 1s`** par défaut : un refresh par seconde, coûteux pour un chargement massif. Toute la charge d'écriture retombe sur un shard (et son replica), donc sur deux nœuds. Dans les réglages et statistiques bruts (hors dashboards), on trouve aussi `translog.durability: request`, un `default_pipeline` et `is_throttled: true` : les merges prennent du retard (environ 120 segments, 4 merges en cours) et Elasticsearch bride l'indexation."
     },
     {
       "id": "s5",
