@@ -66,34 +66,34 @@
     {
       "id": "s3",
       "title": "Is storage efficient?",
-      "text": "This data stream writes about 500 GB per day, so its storage format matters. In **Index Settings Overview** (focused on this data stream), look at the **Store Configuration** chart: it shows, from the inside out, the index **mode**, the **source** and the **codec**, the three settings with the most impact on storage efficiency. **Data Stream Detail** also shows the **Mode** and **Store Config** of each backing index.",
+      "text": "The dashboards do not give the size of a document, but ESDiag stores the size and the document count of every index. Click **Discover (ES|QL)**: the query below divides the size on disk of the primaries by their number of documents (`bytes_per_doc`) and also shows the number of mapped fields, the index mode, the codec and the source mode. In **Index Settings Overview** (focused on this data stream), the **Store Configuration** chart shows the same mode, source and codec settings.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "index-settings-overview",
           "label": "Index Settings Overview",
           "query": "index.data_stream.name:\"logs-kubernetes.container_logs-prod\""
-        },
-        {
-          "dashboard": "data-stream-detail",
-          "label": "Data Stream Detail",
-          "query": "index.ilm.phase:hot"
         }
       ],
-      "question": "What does the store configuration tell you?",
+      "question": "What do you find?",
       "options": [
-        "The indices use `logsdb` mode with synthetic source: storage is already optimized",
-        "The indices use the `best_compression` codec: nothing more to gain",
-        "The indices use the `standard` mode, with the source stored as is and the `default` codec: none of the storage optimizations is enabled",
-        "The store configuration is mixed: half of the data is optimized"
+        "About 200 bytes per document: storage is efficient",
+        "About 1.5 KB per document, in `standard` mode with a stored `_source` and the `default` codec, and a mapping of about 330 fields (dynamic Kubernetes labels and annotations)",
+        "About 1.5 KB per document, only because every index has replicas",
+        "About 1.5 KB per document, with `index.mode: logsdb` and synthetic source already enabled"
       ],
       "correct": [
-        2
+        1
       ],
       "hints": [
-        "Read the three rings of the chart from the inside out: mode, source, codec.",
-        "Check the **Mode** and **Store Config** columns of the backing indices in Data Stream Detail."
+        "Read the `bytes_per_doc` column of the query result, then the mode, codec and source columns.",
+        "The query only counts the primaries: replicas do not change `bytes_per_doc`."
       ],
-      "explanation": "All the backing indices of the data stream share the same configuration: **`standard` mode, stored `_source` and `default` codec**. None of the storage optimizations is on: no **LogsDB** (index sorting and synthetic source) and no `best_compression`. For a log data stream writing about 500 GB per day, that is a lot of storage left on the table."
+      "explanation": "**About 1.5 KB per document** on disk (`bytes_per_doc`), in `standard` mode with a stored `_source` and the `default` codec: neither **LogsDB** nor synthetic source. The mapping has about **330 fields** (`index.mappings.fields.total`), mostly dynamic `kubernetes.labels.*` and `annotations.*` fields. The primaries alone are counted, so replicas do not explain the size.",
+      "query": "FROM metrics-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.data_stream.name == \"logs-kubernetes.container_logs-prod\"\n| EVAL bytes_per_doc = ROUND(index.primaries.store.size_in_bytes / index.primaries.docs.count)\n| SORT index.name DESC\n| KEEP index.name, index.primaries.docs.count, index.primaries.store.size_in_bytes, bytes_per_doc,\n       index.mappings.fields.total, index.mode, index.codec, index.mappings._source.mode\n| LIMIT 10"
     },
     {
       "id": "s4",

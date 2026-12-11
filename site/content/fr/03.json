@@ -66,34 +66,34 @@
     {
       "id": "s3",
       "title": "Le stockage est-il efficace ?",
-      "text": "Ce data stream écrit environ 500 Go par jour : son format de stockage compte. Dans **Index Settings Overview** (centré sur ce data stream), regardez le graphique **Store Configuration** : il montre, de l'intérieur vers l'extérieur, le **mode** de l'index, la **source** et le **codec**, les trois réglages qui pèsent le plus sur l'efficacité du stockage. **Data Stream Detail** affiche aussi le **Mode** et le **Store Config** de chaque backing index.",
+      "text": "Les dashboards ne donnent pas la taille d'un document, mais ESDiag stocke la taille et le nombre de documents de chaque index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous divise la taille sur disque des primaires par leur nombre de documents (`bytes_per_doc`) et affiche aussi le nombre de champs du mapping, le mode de l'index, le codec et le mode de la source. Dans **Index Settings Overview** (centré sur ce data stream), le graphique **Store Configuration** montre les mêmes réglages de mode, source et codec.",
       "open": [
+        {
+          "discover": true,
+          "label": "Discover (ES|QL)"
+        },
         {
           "dashboard": "index-settings-overview",
           "label": "Index Settings Overview",
           "query": "index.data_stream.name:\"logs-kubernetes.container_logs-prod\""
-        },
-        {
-          "dashboard": "data-stream-detail",
-          "label": "Data Stream Detail",
-          "query": "index.ilm.phase:hot"
         }
       ],
-      "question": "Que vous apprend la configuration de stockage ?",
+      "question": "Que constatez-vous ?",
       "options": [
-        "Les index utilisent le mode `logsdb` avec la synthetic source : le stockage est déjà optimisé",
-        "Les index utilisent le codec `best_compression` : rien de plus à gagner",
-        "Les index utilisent le mode `standard`, avec la source stockée telle quelle et le codec `default` : aucune des optimisations de stockage n'est activée",
-        "La configuration est mixte : la moitié des données est optimisée"
+        "Environ 200 octets par document : le stockage est efficace",
+        "Environ 1,5 Ko par document, en mode `standard` avec un `_source` stocké et le codec `default`, et un mapping d'environ 330 champs (labels et annotations Kubernetes dynamiques)",
+        "Environ 1,5 Ko par document, uniquement parce que chaque index a des replicas",
+        "Environ 1,5 Ko par document, avec `index.mode: logsdb` et la synthetic source déjà activés"
       ],
       "correct": [
-        2
+        1
       ],
       "hints": [
-        "Lisez les trois anneaux du graphique de l'intérieur vers l'extérieur : mode, source, codec.",
-        "Regardez les colonnes **Mode** et **Store Config** des backing indices dans Data Stream Detail."
+        "Lisez la colonne `bytes_per_doc` du résultat de la requête, puis les colonnes de mode, de codec et de source.",
+        "La requête ne compte que les primaires : les replicas ne changent pas `bytes_per_doc`."
       ],
-      "explanation": "Tous les backing indices du data stream ont la même configuration : **mode `standard`, `_source` stocké et codec `default`**. Aucune optimisation de stockage n'est activée : ni **LogsDB** (tri d'index et synthetic source), ni `best_compression`. Pour un data stream de logs qui écrit environ 500 Go par jour, il y a beaucoup de stockage à gagner."
+      "explanation": "**Environ 1,5 Ko par document** sur disque (`bytes_per_doc`), en mode `standard` avec un `_source` stocké et le codec `default` : ni **LogsDB**, ni synthetic source. Le mapping compte environ **330 champs** (`index.mappings.fields.total`), surtout des champs dynamiques `kubernetes.labels.*` et `annotations.*`. Seuls les primaires sont comptés : les replicas n'expliquent donc pas la taille.",
+      "query": "FROM metrics-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.data_stream.name == \"logs-kubernetes.container_logs-prod\"\n| EVAL bytes_per_doc = ROUND(index.primaries.store.size_in_bytes / index.primaries.docs.count)\n| SORT index.name DESC\n| KEEP index.name, index.primaries.docs.count, index.primaries.store.size_in_bytes, bytes_per_doc,\n       index.mappings.fields.total, index.mode, index.codec, index.mappings._source.mode\n| LIMIT 10"
     },
     {
       "id": "s4",
