@@ -34,11 +34,12 @@
     {
       "id": "s2",
       "title": "Qu'est-ce qui les déclenche ?",
-      "text": "Restez dans **Data Stream Detail**. Dans le tableau **Lifecycle and rollover thresholds**, regardez les déclencheurs (`max_age`, `max_docs`, `max_primary_shard_docs`). Regardez ensuite **Primary store size by backing index** (la taille de chaque backing index au moment de son rollover) et la tuile **Primary Shards**.",
+      "text": "Restez dans **Data Stream Detail**, qui s'ouvre centré sur la phase **hot** (`index.ilm.phase: hot`) pour que les index warm ne gênent pas la lecture. Dans le tableau **Lifecycle and rollover thresholds**, regardez les déclencheurs (`max_age`, `max_docs`, `max_primary_shard_docs`). Regardez ensuite **Primary store size by backing index** (la taille de chaque backing index au moment de son rollover) et la tuile **Primary Shards**.",
       "open": [
         {
           "dashboard": "data-stream-detail",
-          "label": "Data Stream Detail"
+          "label": "Data Stream Detail",
+          "query": "index.ilm.phase:hot"
         },
         {
           "dashboard": "index-settings-overview",

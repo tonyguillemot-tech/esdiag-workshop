@@ -10,7 +10,7 @@
 Solutions stay on the server; the browser never receives them before the step is solved.
 Env: PORT (8080), LANG_CODE (en|fr), STATE_FILE.
 """
-import base64, json, os, re, threading, urllib.error, urllib.request
+import base64, hashlib, json, os, re, threading, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -138,6 +138,7 @@ class Handler(SimpleHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             req = json.loads(self.rfile.read(n) or b"{}")
             nn, dash = str(req["scenario"]), str(req["dashboard"])
+            kql = str(req.get("query") or "")[:200]
             if not re.fullmatch(r"\d\d", nn) or not re.fullmatch(r"[A-Za-z0-9_-]+", dash):
                 raise ValueError
         except Exception:
@@ -146,6 +147,9 @@ class Handler(SimpleHTTPRequestHandler):
         did = (rt.get("diag_ids") or {}).get(nn)
         slug = f"d{nn}-{dash}"[:80]
         params = {"dashboardId": dash, "timeRange": {"from": "now-10y", "to": "now"}, "preserveSavedFilters": True}
+        if kql:  # optional KQL focus (e.g. index.ilm.phase:hot); own slug per query
+            params["query"] = {"language": "kuery", "query": kql}
+            slug = f"d{nn}-{dash}-{hashlib.md5(kql.encode()).hexdigest()[:6]}"[:80]
         if did:
             params["filters"] = [{"meta": {"alias": None, "disabled": False, "negate": False, "key": "diagnostic.id",
                                            "type": "phrase", "params": {"query": did}},

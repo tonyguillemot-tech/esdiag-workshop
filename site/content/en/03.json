@@ -34,11 +34,12 @@
     {
       "id": "s2",
       "title": "What triggers them?",
-      "text": "Stay in **Data Stream Detail**. In the **Lifecycle and rollover thresholds** table, look at the triggers (`max_age`, `max_docs`, `max_primary_shard_docs`). Then look at **Primary store size by backing index** (the size of each backing index when it rolled over) and at the **Primary Shards** tile.",
+      "text": "Stay in **Data Stream Detail**, which opens focused on the **hot** phase (`index.ilm.phase: hot`) so the warm indices do not get in the way. In the **Lifecycle and rollover thresholds** table, look at the triggers (`max_age`, `max_docs`, `max_primary_shard_docs`). Then look at **Primary store size by backing index** (the size of each backing index when it rolled over) and at the **Primary Shards** tile.",
       "open": [
         {
           "dashboard": "data-stream-detail",
-          "label": "Data Stream Detail"
+          "label": "Data Stream Detail",
+          "query": "index.ilm.phase:hot"
         },
         {
           "dashboard": "index-settings-overview",

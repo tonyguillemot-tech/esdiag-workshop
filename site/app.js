@@ -59,10 +59,11 @@
     } else if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
-      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))`;
+      const kq = a.dataset.q ? `&_a=(query:(language:kuery,query:'${encodeURIComponent(a.dataset.q.replace(/!/g, '!!').replace(/'/g, "!'"))}'))` : '';
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))${kq}`;
     } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash})});
+        body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash, query: a.dataset.q || ''})});
       if (r.ok) { url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`; kLoaded = nn; }
     } catch (_) {}
     localStorage.setItem('esdiag-kibana-target', url);
@@ -129,7 +130,7 @@
             return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-discover="1" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
           }
           const u = dashUrl(o.dashboard, nn);
-          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-dash="${o.dashboard}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
+          return `<a class="btn pri ${u ? '' : 'dis'}" href="${u}" data-kibana="${u}" data-dash="${o.dashboard}" data-q="${esc(o.query || '')}" target="_blank" rel="noopener">${esc(ui.open)} → ${esc(o.label)}</a>`;
         }).join('') + '</div>';
       }
       html += `<div class="q">${md(s.question)}</div><div class="note">${esc(s.multi ? ui.pickMany : ui.pickOne)}</div><div class="opts">`;
