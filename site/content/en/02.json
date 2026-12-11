@@ -99,15 +99,16 @@
     {
       "id": "s4",
       "title": "Which index settings hurt?",
-      "text": "Open **Index Settings Overview** (shards, replicas, refresh interval of the index) and **Index Detail** (shard write workload, segments, store size) for the write index that takes most of the indexing time (`.ds-logs-loadtest.events-perf-…-000001`).",
+      "text": "First open **Index Detail** and select the write index that takes most of the indexing time (`.ds-logs-loadtest.events-perf-…-000001`): the **Shard write workload distribution** and **Write time per shard** charts show how its writes are spread over its shards. Then open **Index Settings Overview**, focused on this index: the **Newest 20 indices** table shows its **number_of_shards**, **number_of_replicas** and **refresh_interval**.",
       "open": [
-        {
-          "dashboard": "index-settings-overview",
-          "label": "Index Settings Overview"
-        },
         {
           "dashboard": "index-detail",
           "label": "Index Detail"
+        },
+        {
+          "dashboard": "index-settings-overview",
+          "label": "Index Settings Overview",
+          "query": "index.name:.ds-logs-loadtest.events-perf*"
         }
       ],
       "question": "Which combination describes this index?",
@@ -121,8 +122,8 @@
         2
       ],
       "hints": [
-        "Think about what a bulk load needs: several shards to spread the writes and few refreshes.",
-        "Index Settings Overview shows `number_of_shards`, replicas and `refresh_interval`; Index Detail shows the write workload per shard."
+        "In **Index Detail**, count the shards of the index and look at how the write workload is spread over them.",
+        "In **Index Settings Overview**, read the `number_of_shards`, `number_of_replicas` and `refresh_interval` columns of the table."
       ],
       "explanation": "The index has **1 primary** (88 GB) and takes about **86%** of the indexing time, with the default **`refresh_interval: 1s`**: a refresh every second, which is expensive for a bulk load. All the write workload falls on one shard (and its replica), so on two nodes. In the raw settings and stats (outside the dashboards) you would also find `translog.durability: request`, a `default_pipeline` and `is_throttled: true`: merges fall behind (about 120 segments, 4 merges running) and Elasticsearch throttles indexing."
     },
