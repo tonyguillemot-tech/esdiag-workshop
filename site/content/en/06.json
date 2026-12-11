@@ -65,7 +65,7 @@
     {
       "id": "s3",
       "title": "How many search threads?",
-      "text": "Open **Search Nodes Overview** and **Nodes Configuration Overview**. The machines have 32 vCPUs. Look at the size of the `search` thread pool, its queue and its rejections.",
+      "text": "The machines have **32 vCPUs**. Open **Search Nodes Overview**: the **Search Thread Pool** table gives, for each node, the size of the `search` pool (**Size**, the number of threads), its **Queue** and its **Rejected** count. Then open **Nodes Configuration Overview**: the **Node List** shows how many processors Elasticsearch actually uses on each node (**allocated processors**).",
       "open": [
         {
           "dashboard": "search-nodes-overview",
@@ -76,21 +76,21 @@
           "label": "Nodes Configuration Overview"
         }
       ],
-      "question": "How many threads does the `search` pool have on these nodes?",
+      "question": "How many threads does the `search` pool have, and why?",
       "options": [
-        "7",
-        "32",
-        "49",
-        "16"
+        "7 threads, because Elasticsearch only uses 4 processors: 4 × 3/2 + 1 = 7, although the machines have 32 vCPUs",
+        "32 threads, one per vCPU",
+        "49 threads, the default for 32 processors (32 × 3/2 + 1)",
+        "16 threads, set explicitly with `thread_pool.search.size`"
       ],
       "correct": [
         0
       ],
       "hints": [
-        "The pool size is derived from the number of processors Elasticsearch believes it has.",
-        "Check the number of processors in the node configuration."
+        "Read the **Size** column of the **Search Thread Pool** table.",
+        "The default size of the `search` pool is `processors × 3/2 + 1`. Which processor count gives the size you read? Compare with the allocated processors in the Node List."
       ],
-      "explanation": "**7 threads**. With 32 processors the default would be 49, but `node.processors: 4` gives 4 × 3/2 + 1 = 7. The queue is full (1,000) with **86,420 rejections**, and `search_coordination` has 3,118 rejections."
+      "explanation": "**7 threads** (Size column). With 32 processors the default would be 49, but the Node List shows only **4 allocated processors**: the nodes run with `node.processors: 4`, so 4 × 3/2 + 1 = 7. The pool is saturated: queue full (**1,000**) and **86,420 rejections**; the **Search Coordination Thread Pool** table shows 3,118 more rejections."
     },
     {
       "id": "s4",

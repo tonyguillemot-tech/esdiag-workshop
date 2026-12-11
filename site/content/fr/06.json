@@ -65,7 +65,7 @@
     {
       "id": "s3",
       "title": "Combien de threads de recherche ?",
-      "text": "Ouvrez **Search Nodes Overview** et **Nodes Configuration Overview**. Les machines ont 32 vCPU. Regardez la taille du pool `search`, sa queue et ses rejets.",
+      "text": "Les machines ont **32 vCPU**. Ouvrez **Search Nodes Overview** : le tableau **Search Thread Pool** donne, pour chaque nœud, la taille du pool `search` (**Size**, le nombre de threads), sa **Queue** et son nombre de rejets (**Rejected**). Ouvrez ensuite **Nodes Configuration Overview** : la **Node List** montre combien de processeurs Elasticsearch utilise réellement sur chaque nœud (**allocated processors**).",
       "open": [
         {
           "dashboard": "search-nodes-overview",
@@ -76,21 +76,21 @@
           "label": "Nodes Configuration Overview"
         }
       ],
-      "question": "Combien de threads le pool `search` a-t-il sur ces nœuds ?",
+      "question": "Combien de threads le pool `search` a-t-il, et pourquoi ?",
       "options": [
-        "7",
-        "32",
-        "49",
-        "16"
+        "7 threads, car Elasticsearch n'utilise que 4 processeurs : 4 × 3/2 + 1 = 7, alors que les machines ont 32 vCPU",
+        "32 threads, un par vCPU",
+        "49 threads, la valeur par défaut pour 32 processeurs (32 × 3/2 + 1)",
+        "16 threads, fixés explicitement avec `thread_pool.search.size`"
       ],
       "correct": [
         0
       ],
       "hints": [
-        "La taille du pool dérive du nombre de processeurs qu'Elasticsearch croit avoir.",
-        "Vérifiez le nombre de processeurs dans la configuration du nœud."
+        "Lisez la colonne **Size** du tableau **Search Thread Pool**.",
+        "La taille par défaut du pool `search` est `processeurs × 3/2 + 1`. Quel nombre de processeurs donne la taille que vous lisez ? Comparez avec les allocated processors de la Node List."
       ],
-      "explanation": "**7 threads**. Avec 32 processeurs la valeur par défaut serait 49, mais `node.processors: 4` donne 4 × 3/2 + 1 = 7. La queue est pleine (1 000) avec **86 420 rejets**, et `search_coordination` a 3 118 rejets."
+      "explanation": "**7 threads** (colonne Size). Avec 32 processeurs, la valeur par défaut serait 49, mais la Node List n'affiche que **4 processeurs alloués** : les nœuds tournent avec `node.processors: 4`, d'où 4 × 3/2 + 1 = 7. Le pool est saturé : queue pleine (**1 000**) et **86 420 rejets** ; le tableau **Search Coordination Thread Pool** montre 3 118 rejets de plus."
     },
     {
       "id": "s4",
