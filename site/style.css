@@ -68,3 +68,5 @@ body.side-collapsed #sidetoggle{margin:0 auto 10px}
 .kbar span{display:flex;align-items:center}
 
 .shot{max-width:100%;border:1px solid var(--line);border-radius:8px}
+
+pre.esql{background:#0a0f1a;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:13px;user-select:all}

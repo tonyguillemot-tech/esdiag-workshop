@@ -8,7 +8,7 @@
     {
       "id": "s1",
       "title": "How long, and how far?",
-      "text": "Open **Node Tasks Overview**. In the **Task List** (and the *Top 25 task.action* chart), sort by **Running Time**: a load test should last a few minutes. **Bulk Tasks Overview** gives the bulk side (bulk sizes, tasks per node).",
+      "text": "Open **Node Tasks Overview** and sort its **Task List** by **Running Time**: the dashboards show which task runs for far too long. The dashboards do not show how far it has progressed. For that, open **Discover** in Kibana (ES|QL mode) and run the query below: it reads the task status (`created` out of `total`).",
       "open": [
         {
           "dashboard": "node-tasks-overview",
@@ -19,21 +19,22 @@
           "label": "Bulk Tasks Overview"
         }
       ],
-      "question": "Which task has been running for far longer than a load test should, and for how long?",
+      "question": "How long has the reindex task been running, and how much of it is done?",
       "options": [
-        "`indices:data/write/reindex`, running for about 9.5 hours",
-        "`indices:data/write/bulk`, running for about 20 minutes",
-        "`cluster:monitor/stats`, running for about 2 hours",
-        "`indices:data/read/search`, running for about 9.5 hours"
+        "About 20 minutes, almost finished",
+        "About 9.5 hours, roughly 38% done",
+        "About 2 hours, roughly 90% done",
+        "About 9.5 hours, roughly 90% done"
       ],
       "correct": [
-        0
+        1
       ],
       "hints": [
-        "Sort the Task List by Running Time and look at the top.",
-        "The task is a data movement between indices, not a search or a monitoring call."
+        "Sort the Task List by Running Time, then run the ES|QL query to get the progress.",
+        "Compare `task.status.created` with `task.status.total`."
       ],
-      "explanation": "The `indices:data/write/reindex` task has been running for **about 9.5 hours**. A test planned for a few minutes is still going: this long-running reindex is what keeps the hot nodes busy."
+      "explanation": "The `indices:data/write/reindex` task started **9.5 hours ago**: `created` is 171 M out of a `total` of 452 M, i.e. **38%**. A test planned for a few minutes will last more than 24 hours at this pace.",
+      "query": "FROM metrics-task-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND task.action == \"indices:data/write/reindex\"\n| EVAL running_hours = ROUND(task.running_time_in_nanos / 3600000000000.0, 1),\n       percent_done = ROUND(100.0 * task.status.created / task.status.total, 1)\n| KEEP task.action, running_hours, task.status.created, task.status.total, percent_done"
     },
     {
       "id": "s2",
@@ -128,7 +129,7 @@
     {
       "id": "s5",
       "title": "Root cause",
-      "text": "You have the signals: a reindex running for 9.5 hours, two saturated hot nodes that are throttled by their container, and an index with settings unsuited to a bulk load.",
+      "text": "You have the signals: a reindex at 38% after 9.5 hours, two saturated hot nodes that are throttled by their container, and an index with settings unsuited to a bulk load.",
       "question": "What is the root cause?",
       "options": [
         "The cluster lacks resources overall: it needs more hot nodes",

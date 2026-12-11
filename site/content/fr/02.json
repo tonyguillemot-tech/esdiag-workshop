@@ -8,7 +8,7 @@
     {
       "id": "s1",
       "title": "Depuis combien de temps, et où en est-on ?",
-      "text": "Ouvrez **Node Tasks Overview**. Dans la **Task List** (et le graphique *Top 25 task.action*), triez par **Running Time** : un test de charge devrait durer quelques minutes. **Bulk Tasks Overview** donne le côté bulk (tailles des bulks, tâches par nœud).",
+      "text": "Ouvrez **Node Tasks Overview** et triez sa **Task List** par **Running Time** : les dashboards montrent quelle tâche tourne depuis beaucoup trop longtemps. Ils ne montrent pas son avancement. Pour cela, ouvrez **Discover** dans Kibana (mode ES|QL) et exécutez la requête ci-dessous : elle lit le statut de la tâche (`created` sur `total`).",
       "open": [
         {
           "dashboard": "node-tasks-overview",
@@ -19,21 +19,22 @@
           "label": "Bulk Tasks Overview"
         }
       ],
-      "question": "Quelle tâche tourne depuis bien plus longtemps qu'un test de charge ne le devrait, et depuis combien de temps ?",
+      "question": "Depuis combien de temps la tâche de reindex tourne-t-elle, et quelle part est faite ?",
       "options": [
-        "`indices:data/write/reindex`, depuis environ 9,5 heures",
-        "`indices:data/write/bulk`, depuis environ 20 minutes",
-        "`cluster:monitor/stats`, depuis environ 2 heures",
-        "`indices:data/read/search`, depuis environ 9,5 heures"
+        "Environ 20 minutes, presque terminée",
+        "Environ 9,5 heures, environ 38 % réalisés",
+        "Environ 2 heures, environ 90 % réalisés",
+        "Environ 9,5 heures, environ 90 % réalisés"
       ],
       "correct": [
-        0
+        1
       ],
       "hints": [
-        "Triez la Task List par Running Time et regardez le haut du classement.",
-        "La tâche déplace des données entre index : ce n'est ni une recherche ni un appel de monitoring."
+        "Triez la Task List par Running Time, puis exécutez la requête ES|QL pour obtenir l'avancement.",
+        "Comparez `task.status.created` et `task.status.total`."
       ],
-      "explanation": "La tâche `indices:data/write/reindex` tourne depuis **environ 9,5 heures**. Un test prévu pour quelques minutes est toujours en cours : ce reindex de longue durée occupe les nœuds hot."
+      "explanation": "La tâche `indices:data/write/reindex` a démarré il y a **9,5 heures** : `created` vaut 171 M sur un `total` de 452 M, soit **38 %**. Un test prévu pour quelques minutes durera plus de 24 heures à ce rythme.",
+      "query": "FROM metrics-task-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND task.action == \"indices:data/write/reindex\"\n| EVAL running_hours = ROUND(task.running_time_in_nanos / 3600000000000.0, 1),\n       percent_done = ROUND(100.0 * task.status.created / task.status.total, 1)\n| KEEP task.action, running_hours, task.status.created, task.status.total, percent_done"
     },
     {
       "id": "s2",
@@ -128,7 +129,7 @@
     {
       "id": "s5",
       "title": "Cause racine",
-      "text": "Vous avez les signaux : un reindex qui tourne depuis 9,5 heures, deux nœuds hot saturés et bridés par leur conteneur, et un index dont les réglages ne conviennent pas à un chargement massif.",
+      "text": "Vous avez les signaux : un reindex à 38 % après 9,5 heures, deux nœuds hot saturés et bridés par leur conteneur, et un index dont les réglages ne conviennent pas à un chargement massif.",
       "question": "Quelle est la cause racine ?",
       "options": [
         "Le cluster manque globalement de ressources : il lui faut plus de nœuds hot",

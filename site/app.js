@@ -108,6 +108,7 @@
         `<h3><span class="badge">${esc(ui.step)} ${i + 1}/${sc.steps.length}</span>${esc(s.title)}</h3>`;
       if (locked) { html += '</section>'; return; }
       html += `<div>${md(s.text || '')}</div>`;
+      if (s.query) html += `<pre class="esql">${esc(s.query.replace(/\{\{diagnostic_id\}\}/g, (cfg.diag_ids || {})[nn] || '<diagnostic.id>'))}</pre>`;
       if (s.open && s.open.length) {
         html += '<div class="links">' + s.open.map((o) => {
           const u = dashUrl(o.dashboard, nn);
