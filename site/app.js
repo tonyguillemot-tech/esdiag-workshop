@@ -131,7 +131,7 @@
     const p = progress[nn];
     if (p && p.done) {
       const idx = cfg.scenarios.findIndex((s) => s.id === nn), nxt = cfg.scenarios[idx + 1];
-      html += `<div class="final"><b>✓ ${esc(ui.done)}.</b>` +
+      html += `<div class="final"><b>✓ ${esc(ui.done)}.</b> ${md(ui.doneCheck)}` +
         (nxt ? ` <a class="btn" href="#/${nxt.id}">${esc(ui.next)} → ${esc(nxt.title)}</a>` : ` ${esc(ui.allDone)}`) + '</div>';
     }
     $('#view').innerHTML = html;

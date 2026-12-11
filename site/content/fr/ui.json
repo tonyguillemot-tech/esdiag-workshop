@@ -12,6 +12,7 @@
   "pickOne": "Choisissez une réponse.",
   "pickMany": "Choisissez toutes les réponses qui s'appliquent.",
   "step": "Étape",
+  "doneCheck": "Cliquez maintenant sur **Check** en bas à droite du panneau Instructions pour valider ce diagnostic et passer au suivant.",
   "done": "Diagnostic terminé",
   "remaining": "étapes restantes",
   "preparing": "L'environnement se prépare encore : installation d'ESDiag et traitement des bundles (quelques minutes). Les dashboards fonctionneront quand ce bandeau aura disparu.",

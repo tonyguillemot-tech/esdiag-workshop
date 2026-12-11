@@ -12,6 +12,7 @@
   "pickOne": "Choose one answer.",
   "pickMany": "Choose all that apply.",
   "step": "Step",
+  "doneCheck": "Now click **Check** at the bottom right of the Instructions panel to validate this diagnostic and move on.",
   "done": "Diagnostic completed",
   "remaining": "steps left",
   "preparing": "The environment is still preparing: installing ESDiag and processing the bundles (a few minutes). Dashboards will work once this banner disappears.",
