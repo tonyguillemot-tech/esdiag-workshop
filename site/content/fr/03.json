@@ -67,7 +67,7 @@
     {
       "id": "s3",
       "title": "Le stockage est-il efficace ?",
-      "text": "Les dashboards ne donnent pas la taille d'un document, mais ESDiag stocke la taille et le nombre de documents de chaque index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous divise la taille sur disque des primaires par leur nombre de documents (`bytes_per_doc`) et affiche aussi le nombre de champs du mapping, le mode de l'index, le codec et le mode de la source. Dans **Index Settings Overview** (centré sur ce data stream), le graphique **Store Configuration** montre les mêmes réglages de mode, source et codec.",
+      "text": "Les dashboards ne donnent pas la taille d'un document, mais ESDiag stocke la taille et le nombre de documents de chaque index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous divise la taille sur disque des primaires par leur nombre de documents (`bytes_per_doc`) et affiche le nombre de champs du mapping (`mapped_fields`), le mode de l'index, le codec et le mode de la source. Dans **Index Settings Overview** (centré sur ce data stream), le graphique **Store Configuration** montre les mêmes réglages de mode, source et codec.",
       "open": [
         {
           "discover": true,
@@ -90,11 +90,11 @@
         1
       ],
       "hints": [
-        "Lisez la colonne `bytes_per_doc` du résultat de la requête, puis les colonnes de mode, de codec et de source.",
+        "Lisez les colonnes `bytes_per_doc` et `mapped_fields` du résultat de la requête, puis les colonnes de mode, de codec et de source.",
         "La requête ne compte que les primaires : les replicas ne changent pas `bytes_per_doc`."
       ],
-      "explanation": "**Environ 1,5 Ko par document** sur disque (`bytes_per_doc`), en mode `standard` avec un `_source` stocké et le codec `default` : ni **LogsDB**, ni synthetic source. Le mapping compte environ **330 champs** (`index.mappings.fields.total`), surtout des champs dynamiques `kubernetes.labels.*` et `annotations.*`. Seuls les primaires sont comptés : les replicas n'expliquent donc pas la taille.",
-      "query": "FROM metrics-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.data_stream.name == \"logs-kubernetes.container_logs-prod\"\n| EVAL bytes_per_doc = ROUND(index.primaries.store.size_in_bytes / index.primaries.docs.count)\n| SORT index.name DESC\n| KEEP index.name, index.primaries.docs.count, index.primaries.store.size_in_bytes, bytes_per_doc,\n       index.mappings.fields.total, index.mode, index.codec, index.mappings._source.mode\n| LIMIT 10"
+      "explanation": "**Environ 1,5 Ko par document** sur disque (`bytes_per_doc`), en mode `standard` avec un `_source` stocké et le codec `default` : ni **LogsDB**, ni synthetic source. Le mapping compte environ **330 champs** (`mapped_fields`, calculé par ESDiag à partir du mapping de l'index), surtout des champs dynamiques `kubernetes.labels.*` et `annotations.*`. Seuls les primaires sont comptés : les replicas n'expliquent donc pas la taille.",
+      "query": "FROM metrics-index-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND index.data_stream.name == \"logs-kubernetes.container_logs-prod\"\n| EVAL bytes_per_doc = ROUND(index.primaries.store.size_in_bytes / index.primaries.docs.count),\n       mapped_fields = index.mappings.fields.total\n| SORT index.name DESC\n| KEEP index.name, bytes_per_doc, mapped_fields, index.mode, index.codec, index.mappings._source.mode,\n       index.primaries.docs.count, index.primaries.store.size_in_bytes\n| LIMIT 10"
     },
     {
       "id": "s4",
