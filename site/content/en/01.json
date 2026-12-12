@@ -138,7 +138,7 @@
       "question": "Which action plan is the right one? (immediate + long-term)",
       "options": [
         "Add 4 hot nodes, then raise the write queue size",
-        "Raise `number_of_shards` to 6 in the template and trigger a manual rollover, then check the write-load distribution",
+        "Increase `number_of_shards` up to 6",
         "Increase `refresh_interval` to 60 s and disable replicas permanently",
         "Restart es-hot-03 and es-hot-05 and move the write index to warm"
       ],
