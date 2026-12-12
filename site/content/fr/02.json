@@ -100,7 +100,7 @@
     {
       "id": "s4",
       "title": "Quels réglages d'index pénalisent ?",
-      "text": "Trouvez d'abord l'index qui prend l'essentiel du temps d'indexation : dans **Index Operations Overview**, le graphique **Shard indexing time by node** ventile le temps d'indexation par index. Ouvrez ensuite **Index Detail** et sélectionnez cet index dans le contrôle `index.name` : regardez son nombre de shards, sa taille et la répartition de sa charge d'écriture sur ses shards. Ouvrez enfin **Index Settings Overview**, tapez `index.name : \"<cet index>\"` dans la barre de recherche et lisez le graphique **Refresh**.",
+      "text": "Trouvez d'abord l'index qui prend l'essentiel du temps d'indexation : dans **Index Operations Overview**, le graphique **Shard indexing time by node** ventile le temps d'indexation par index. Ouvrez ensuite **Index Detail** et sélectionnez cet index dans le contrôle `index.name` : regardez son nombre de shards, sa taille et la répartition de sa charge d'écriture sur ses shards. Ouvrez enfin **Index Settings Overview**, tapez `index.data_stream.dataset : \"<son dataset>\"` dans la barre de recherche (le dataset est la partie centrale du nom du data stream, `<type>-<dataset>-<namespace>`) et lisez le graphique **Refresh**.",
       "open": [
         {
           "dashboard": "index-operations-overview",

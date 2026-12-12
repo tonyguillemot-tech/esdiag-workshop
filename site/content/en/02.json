@@ -100,7 +100,7 @@
     {
       "id": "s4",
       "title": "Which index settings hurt?",
-      "text": "First find the index that takes most of the indexing time: in **Index Operations Overview**, the **Shard indexing time by node** chart breaks the indexing time down by index. Then open **Index Detail** and select that index in the `index.name` control: look at its number of shards, its size and how its write workload is spread over its shards. Finally open **Index Settings Overview**, type `index.name : \"<that index>\"` in the search bar, and read the **Refresh** chart.",
+      "text": "First find the index that takes most of the indexing time: in **Index Operations Overview**, the **Shard indexing time by node** chart breaks the indexing time down by index. Then open **Index Detail** and select that index in the `index.name` control: look at its number of shards, its size and how its write workload is spread over its shards. Finally open **Index Settings Overview**, type `index.data_stream.dataset : \"<its dataset>\"` in the search bar (the dataset is the middle part of the data stream name, `<type>-<dataset>-<namespace>`), and read the **Refresh** chart.",
       "open": [
         {
           "dashboard": "index-operations-overview",
