@@ -71,8 +71,9 @@ body.side-collapsed #sidetoggle{margin:0 auto 10px}
 
 pre.esql{background:#0a0f1a;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:13px;user-select:all}
 /* Draggable splitter between the steps and the Kibana pane */
-#ksplit{flex:none;width:7px;margin-left:-1px;cursor:col-resize;background:var(--line);opacity:.6;transition:opacity .15s,background .15s}
-#ksplit:hover,body.dragging #ksplit{opacity:1;background:var(--acc)}
+#ksplit{flex:none;position:relative;width:14px;margin-left:-1px;cursor:col-resize;background:#0b0b0d}
+#ksplit::after{content:'';position:absolute;left:5px;top:50%;width:4px;height:60px;margin-top:-30px;border-radius:2px;background:#4b4f58;transition:background .15s}
+#ksplit:hover::after,body.dragging #ksplit::after{background:var(--acc)}
 body.dragging{cursor:col-resize;user-select:none}
 body.dragging iframe{pointer-events:none}
 @media (max-width:1500px){#app:not(:has(#kpane.on)) #ksplit{display:none}#app:not(:has(#kpane.on)) #main{flex:1 1 auto!important}}
