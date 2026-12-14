@@ -85,7 +85,7 @@
       // Discover is another Kibana app: load the full URL (the query already filters on diagnostic.id).
       // That full load drops the pinned filter, so the next dashboard click must recreate it via a short link.
       kLoaded = null;
-    } else if (kLoaded === nn) {
+    } else if (false && kLoaded === nn) { // disabled: in-app hash navigation lost the 10-year range / pinned filter; every click uses a short link
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
       // Always set the query (empty if none) so a filter typed earlier on this dashboard does not stick.
