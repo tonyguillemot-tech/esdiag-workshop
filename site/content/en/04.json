@@ -118,7 +118,7 @@
       "options": [
         "Raise `max_shards_per_node` again and add two hot nodes",
         "Force merge all the indices, then shrink them to 1 primary",
-        "Delete the empty indices and lower `max_shards_per_node`; stop creating daily indices for inactive tenants and move to data streams (one per active tenant) with `min_docs` and ILM, with 1 primary for small tenants",
+        "Delete the empty indices and lower `max_shards_per_node`; stop creating daily indices for inactive tenants and move to data streams with `min_docs` and ILM, with 1 primary for small tenants",
         "Manually reroute the large shards to es-hot-03 and es-hot-04 each week"
       ],
       "correct": [
@@ -127,7 +127,7 @@
       "hints": [
         "Remove the cause of the empty shards: an index should only exist if it receives data."
       ],
-      "explanation": "Stop creating daily indices for inactive tenants and use **data streams**, possibly one per active tenant, with `min_docs` and ILM, so that an index is only created if it receives data. Use **1 primary** for small tenants. Delete the empty indices and bring `max_shards_per_node` back down."
+      "explanation": "Stop creating daily indices for inactive tenants and use **data streams**, with `min_docs` and ILM, so that an index is only created if it receives data. Use **1 primary** for small tenants. Delete the empty indices and bring `max_shards_per_node` back down."
     }
   ]
 }
