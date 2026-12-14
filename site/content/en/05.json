@@ -8,15 +8,15 @@
     {
       "id": "s1",
       "title": "Which nodes are in trouble?",
-      "text": "Open **Allocation Overview** and the **Elasticsearch Cluster Report**. Compare disk usage across the six hot nodes and the two warm nodes.",
+      "text": "Open the **Elasticsearch Cluster Report** to spot which tier is affected, then **Allocation Overview** for the detail: compare disk usage across the six hot nodes and the two warm nodes.",
       "open": [
-        {
-          "dashboard": "allocation-overview",
-          "label": "Allocation Overview"
-        },
         {
           "dashboard": "elasticsearch-cluster-report",
           "label": "Elasticsearch Cluster Report"
+        },
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
         }
       ],
       "question": "Which nodes are above the disk watermarks?",

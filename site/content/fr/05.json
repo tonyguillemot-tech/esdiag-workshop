@@ -8,15 +8,15 @@
     {
       "id": "s1",
       "title": "Quels nœuds sont en difficulté ?",
-      "text": "Ouvrez **Allocation Overview** et l'**Elasticsearch Cluster Report**. Comparez l'utilisation disque des six nœuds hot et des deux nœuds warm.",
+      "text": "Ouvrez l'**Elasticsearch Cluster Report** pour repérer le tier impacté, puis **Allocation Overview** pour le détail : comparez l'utilisation disque des six nœuds hot et des deux nœuds warm.",
       "open": [
-        {
-          "dashboard": "allocation-overview",
-          "label": "Allocation Overview"
-        },
         {
           "dashboard": "elasticsearch-cluster-report",
           "label": "Elasticsearch Cluster Report"
+        },
+        {
+          "dashboard": "allocation-overview",
+          "label": "Allocation Overview"
         }
       ],
       "question": "Quels nœuds dépassent les seuils (watermarks) disque ?",
