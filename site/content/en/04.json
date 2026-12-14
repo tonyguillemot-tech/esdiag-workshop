@@ -79,7 +79,7 @@
       "options": [
         "Backing indices of the `logs-*` data streams, rolled over by ILM",
         "Indices restored from a snapshot, named `restored-*`",
-        "Standalone daily indices `saas-audit-<tenant>-YYYY.MM.dd`, one per tenant and per day, some of them dated in the future",
+        "Standalone daily indices `saas-audit-<tenant>-YYYY.MM.dd`, one per tenant and per day",
         "System indices (`.security`, `.kibana`, `.tasks`)"
       ],
       "correct": [

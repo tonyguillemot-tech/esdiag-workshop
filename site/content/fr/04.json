@@ -79,7 +79,7 @@
       "options": [
         "Les backing indices des data streams `logs-*`, basculés par ILM",
         "Des index restaurés depuis un snapshot, nommés `restored-*`",
-        "Des index quotidiens autonomes `saas-audit-<tenant>-YYYY.MM.dd`, un par tenant et par jour, dont certains datés dans le futur",
+        "Des index quotidiens autonomes `saas-audit-<tenant>-YYYY.MM.dd`, un par tenant et par jour",
         "Les index système (`.security`, `.kibana`, `.tasks`)"
       ],
       "correct": [
