@@ -85,12 +85,12 @@
       // Discover is another Kibana app: load the full URL (the query already filters on diagnostic.id).
       // That full load drops the pinned filter, so the next dashboard click must recreate it via a short link.
       kLoaded = null;
-    } else if (false && kLoaded === nn) { // disabled: in-app hash navigation lost the 10-year range / pinned filter; every click uses a short link
+    } else if (kLoaded === nn) {
       // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
       // Always set the query (empty if none) so a filter typed earlier on this dashboard does not stick.
       const kq = `&_a=(query:(language:kuery,query:'${encodeURIComponent((a.dataset.q || '').replace(/!/g, '!!').replace(/'/g, "!'"))}'))`;
-      url = (dashUrl(a.dataset.dash, nn) || `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))`) + kq; // _g carries the pinned diagnostic.id filter again
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))${kq}`;
     } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash, query: a.dataset.q || ''})});
