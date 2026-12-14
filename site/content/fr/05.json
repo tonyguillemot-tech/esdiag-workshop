@@ -117,7 +117,7 @@
         "Lisez `health.diagnosis.cause` et l'index concerné : pourquoi ses shards ne peuvent-ils pas être alloués ?"
       ],
       "explanation": "Le health report montre **`shards_availability` en rouge** : *1 primary et 2 replicas indisponibles*, sur le nouvel index d'écriture **`app-transactions-000010`**, créé par le rollover. La cause diagnostiquée : les seuls nœuds autorisés par le filtre d'allocation de l'index (`include._name`) sont **au-dessus du high watermark disque**, donc le primary ne peut être assigné nulle part. Un primary manquant signifie **RED**. L'indicateur `disk` est rouge aussi (index avec un bloc read-only, nœuds au-dessus du high watermark et du flood stage) : c'est le bloc read-only qui fait échouer les écritures de l'application.",
-      "query": "FROM health-indicator-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.indices\n| SORT health.indicator"
+      "query": "FROM health-diagnosis-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.*\n| SORT health.indicator"
     },
     {
       "id": "s5",

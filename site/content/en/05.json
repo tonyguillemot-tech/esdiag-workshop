@@ -117,7 +117,7 @@
         "Read `health.diagnosis.cause` and the affected index: why can't its shards be allocated?"
       ],
       "explanation": "The health report shows **`shards_availability` in red**: *1 unavailable primary shard, 2 unavailable replica shards*, on the newest write index **`app-transactions-000010`**, created by the rollover. The diagnosed cause: the only nodes allowed by the index allocation filter (`include._name`) are **above the high disk watermark**, so the primary cannot be assigned anywhere. A missing primary means **RED**. The `disk` indicator is red too (indices with a read-only block, nodes over the high watermark and the flood stage): the read-only block is what makes the application's writes fail.",
-      "query": "FROM health-indicator-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.indices\n| SORT health.indicator"
+      "query": "FROM health-diagnosis-esdiag*\n| WHERE diagnostic.id == \"{{diagnostic_id}}\" AND health.status == \"red\"\n| KEEP health.indicator, health.symptom, health.diagnosis.cause,\n       health.diagnosis.affected_resources.*\n| SORT health.indicator"
     },
     {
       "id": "s5",
