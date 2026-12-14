@@ -64,15 +64,11 @@
     {
       "id": "s3",
       "title": "Why don't the others help?",
-      "text": "The four other hot nodes have plenty of room, but nothing moves to them. The dashboards do not display the allocation settings of an index. Click **Discover (ES|QL)**: the query below lists the routing and block settings of the `app-transactions-*` indices. **Allocation Overview** only shows the load per node (shards, disk), not per index: use it to compare the nodes, the index names come from the query.",
+      "text": "The four other hot nodes have plenty of room, but nothing moves to them. The dashboards do not display the allocation settings of an index. Click **Discover (ES|QL)**: the query below lists the routing and block settings of the `app-transactions-*` indices.",
       "open": [
         {
           "discover": true,
           "label": "Discover (ES|QL)"
-        },
-        {
-          "dashboard": "allocation-overview",
-          "label": "Allocation Overview"
         }
       ],
       "question": "Which index setting keeps this whole flow on the two full nodes?",
