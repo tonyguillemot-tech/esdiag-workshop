@@ -64,7 +64,7 @@
     {
       "id": "s3",
       "title": "Pourquoi les autres ne prennent-ils pas le relais ?",
-      "text": "Les quatre autres nœuds hot ont de la place, mais rien ne migre vers eux. Les dashboards n'affichent pas les paramètres d'allocation d'un index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous liste les paramètres de routage et de blocage des index `app-transactions-*`. **Allocation Overview** montre où se trouvent leurs shards.",
+      "text": "Les quatre autres nœuds hot ont de la place, mais rien ne migre vers eux. Les dashboards n'affichent pas les paramètres d'allocation d'un index. Cliquez sur **Discover (ES|QL)** : la requête ci-dessous liste les paramètres de routage et de blocage des index `app-transactions-*`. **Allocation Overview** montre seulement la charge par nœud (shards, disque), pas par index : servez-vous-en pour comparer les nœuds, les noms d'index viennent de la requête.",
       "open": [
         {
           "discover": true,
