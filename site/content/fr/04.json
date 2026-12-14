@@ -94,11 +94,11 @@
     {
       "id": "s4",
       "title": "Cause racine",
-      "text": "Vous avez les signaux : 85 % de shards vides, un nombre de shards parfaitement égal mais un disque très inégal, et des index créés à l'avance pour chaque tenant.",
+      "text": "Vous avez les signaux : 85 % de shards vides, un nombre de shards parfaitement égal mais un disque très inégal, et un index journalier par tenant, la plupart vides.",
       "question": "Pourquoi le balancer ne corrige-t-il rien ?",
       "options": [
         "Le balancer est désactivé ou défaillant et nécessite un reroute manuel",
-        "Le pré-provisionnement d'index journaliers crée des milliers de shards vides qui consomment des slots d'allocation : le balancer voit 688 shards partout et juge le cluster équilibré, alors que les gros shards actifs restent sur es-hot-01/02",
+        "Les index journaliers (un par tenant et par jour) créent des milliers de shards vides qui consomment des slots d'allocation : le balancer voit 688 shards partout et juge le cluster équilibré, alors que les gros shards actifs restent sur es-hot-01/02",
         "Le relèvement de `max_shards_per_node` à 1 500 empêche le balancer de déplacer des shards",
         "Un filtre d'allocation épingle les gros index sur es-hot-01 et es-hot-02"
       ],
@@ -108,7 +108,7 @@
       "hints": [
         "Que compte le balancer pour décider que les nœuds sont équilibrés ?"
       ],
-      "explanation": "Le pré-provisionnement d'index journaliers, multiplié par le nombre de tenants inactifs, génère des milliers de shards vides. Ils consomment des slots d'allocation : le balancer voit le même nombre de shards partout. Les gros shards actifs restent concentrés sur es-hot-01/02, et le relèvement de `max_shards_per_node` a **masqué le symptôme**."
+      "explanation": "Les index journaliers créés pour chaque tenant, y compris les inactifs, génèrent des milliers de shards vides. Ils consomment des slots d'allocation : le balancer voit le même nombre de shards partout. Les gros shards actifs restent concentrés sur es-hot-01/02, et le relèvement de `max_shards_per_node` a **masqué le symptôme**."
     },
     {
       "id": "s5",
