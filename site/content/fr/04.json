@@ -118,7 +118,7 @@
       "options": [
         "Relever à nouveau `max_shards_per_node` et ajouter deux nœuds hot",
         "Faire un forcemerge de tous les index, puis les réduire à 1 primary avec shrink",
-        "Supprimer les index vides et redescendre `max_shards_per_node` ; supprimer le pré-provisionnement et passer à des data streams (un par tenant actif) avec `min_docs` et ILM, avec 1 primary pour les petits tenants",
+        "Supprimer les index vides et redescendre `max_shards_per_node` ; ne plus créer d'index journaliers pour les tenants inactifs et passer à des data streams (un par tenant actif) avec `min_docs` et ILM, avec 1 primary pour les petits tenants",
         "Rerouter manuellement chaque semaine les gros shards vers es-hot-03 et es-hot-04"
       ],
       "correct": [
@@ -127,7 +127,7 @@
       "hints": [
         "Supprimez la cause des shards vides : un index ne devrait exister que s'il reçoit des données."
       ],
-      "explanation": "Supprimer le pré-provisionnement et passer à des **data streams**, éventuellement un par tenant actif, avec `min_docs` et ILM : un index n'est alors créé que s'il reçoit des données. Mettre **1 primary** pour les petits tenants. Supprimer les index vides et redescendre `max_shards_per_node`."
+      "explanation": "Ne plus créer d'index journaliers pour les tenants inactifs et passer à des **data streams**, éventuellement un par tenant actif, avec `min_docs` et ILM : un index n'est alors créé que s'il reçoit des données. Mettre **1 primary** pour les petits tenants. Supprimer les index vides et redescendre `max_shards_per_node`."
     }
   ]
 }
