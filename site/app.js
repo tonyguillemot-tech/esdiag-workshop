@@ -90,9 +90,13 @@
       // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
       // Always set the query (empty if none) so a filter typed earlier on this dashboard does not stick.
       const kq = `&_a=(query:(language:kuery,query:'${encodeURIComponent((a.dataset.q || '').replace(/!/g, '!!').replace(/'/g, "!'"))}'))`;
-      // No _g: Kibana then keeps its current global state (pinned diagnostic.id filter + 10-year range
-      // from the short link). Sending _g would replace it (time-only _g dropped the pinned filter).
-      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?${kq.slice(1)}`;
+      // _g must carry BOTH the time (ESDiag dashboards restore their own saved time otherwise) and the
+      // pinned diagnostic.id filter (a _g without filters clears the pinned ones).
+      const did = (cfg.diag_ids || {})[nn];
+      const pin = did ? `filters:!((meta:(alias:!n,disabled:!f,key:diagnostic.id,negate:!f,params:(query:'${did}'),type:phrase),` +
+        `query:(match_phrase:(diagnostic.id:'${did}')),$state:(store:globalState))),` : '';
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}` +
+        `?_g=(${encodeURIComponent(pin)}refreshInterval:(pause:!t,value:60000),time:(from:now-10y,to:now))${kq}`;
     } else try {
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash, query: a.dataset.q || ''})});
