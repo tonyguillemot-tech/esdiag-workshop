@@ -74,6 +74,7 @@
     sp.addEventListener('pointercancel', stop);
     sp.addEventListener('dblclick', () => { main.style.flex = ''; main.style.maxWidth = ''; localStorage.removeItem(KEY); });
   })();
+  let kLoaded = null; // scenario whose short link is currently loaded in the pane
   document.addEventListener('click', async (e) => {
     const a = e.target.closest('a[data-kibana]');
     if (!a) return;
@@ -82,13 +83,18 @@
     let url = a.dataset.kibana;
     if (a.dataset.discover) {
       // Discover is another Kibana app: load the full URL (the query already filters on diagnostic.id).
+      // That full load drops the pinned filter, so the next dashboard click must recreate it via a short link.
+      kLoaded = null;
+    } else if (kLoaded === nn) {
+      // Same diagnostic already loaded: change only the hash so Kibana navigates in-app (like clicking
+      // "Ingest Nodes") and keeps its pinned filter + time range, instead of reloading the whole page.
+      // Always set the query (empty if none) so a filter typed earlier on this dashboard does not stick.
+      const kq = `&_a=(query:(language:kuery,query:'${encodeURIComponent((a.dataset.q || '').replace(/!/g, '!!').replace(/'/g, "!'"))}'))`;
+      url = `${kibanaBase()}/s/${cfg.space}/app/dashboards#/view/${a.dataset.dash}?_g=(time:(from:now-10y,to:now))${kq}`;
     } else try {
-      // Every dashboard click goes through a Kibana short link (dashboard + pinned diagnostic.id filter
-      // + 10 years + query): the only mechanism that keeps both the pinned filter and the time range
-      // (in-app hash navigation lost one or the other).
       const r = await fetch('/api/shortlink', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({scenario: nn, dashboard: a.dataset.dash, query: a.dataset.q || ''})});
-      if (r.ok) url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`;
+      if (r.ok) { url = `${kibanaBase()}/s/${cfg.space}/app/r/s/${(await r.json()).slug}`; kLoaded = nn; }
     } catch (_) {}
     localStorage.setItem('esdiag-kibana-target', url);
     // Shown in the pane to the right of the steps; the Kibana tab (kibana.html, same origin) picks the URL up too.
