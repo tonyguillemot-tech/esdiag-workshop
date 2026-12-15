@@ -138,7 +138,7 @@
       "question": "Quel plan d'action est le bon ? (immédiat + de fond)",
       "options": [
         "Ajouter 4 nœuds hot, puis augmenter la taille de la file d'écriture",
-        "Augmenter `number_of_shards` jusqu'à 6",
+        "Augmenter `number_of_shards` jusqu'à 6 dans l'index template, puis faire un rollover du data stream",
         "Passer `refresh_interval` à 60 s et supprimer les replicas définitivement",
         "Redémarrer es-hot-03 et es-hot-05 et déplacer l'index d'écriture sur le warm"
       ],
